@@ -20,6 +20,9 @@ Left:AddButton("Say hi", function() Library:Notify("Hello from latte.lol!", 3) e
 Right:AddColorPicker("EspColor", { Text = "ESP colour", Default = Color3.fromRGB(255, 120, 120) })
 Right:AddLabel("Rich <b>text</b> works")
 
+local PlayersTab = Window:AddTab("Players")
+Library:CreatePlayerList(PlayersTab, { Title = "Players", Side = "Full" })
+
 local Settings = Window:AddTab("Settings")
 Library:CreateConfigSection(Settings, "Left")
 Library:CreateThemeSection(Settings, "Right")

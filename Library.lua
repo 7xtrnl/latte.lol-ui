@@ -62,8 +62,8 @@ return function(Lib)
 			if k == "Parent" then parent = v else inst[k] = v end
 		end
 		if className:find("Text") or className == "TextButton" or className == "TextBox" then
-			if props == nil or props.Font == nil then
-				pcall(function() inst.Font = Lib.Theme.Font end)
+			if props == nil or (props.Font == nil and props.FontFace == nil) then
+				pcall(function() inst.FontFace = Lib.Theme.FontFace or Font.fromEnum(Lib.Theme.Font) end)
 			end
 		end
 		if inst:IsA("GuiObject") then
@@ -117,11 +117,11 @@ return function(Lib)
 			TextSize = Lib.Theme.TextSize,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Font = Lib.Theme.Font,
+			FontFace = Lib.Theme.FontFace or Font.fromEnum(Lib.Theme.Font),
 		}
 		for k, v in pairs(props) do base[k] = v end
 		local l = Create(className or "TextLabel", base)
-		Lib:Themed(l, { TextColor3 = token or "Text", Font = "Font" })
+		Lib:Themed(l, { TextColor3 = token or "Text", FontFace = "FontFace" })
 		return l
 	end
 
@@ -319,6 +319,7 @@ return function(Lib)
 		Warning = Color3.fromRGB(232, 190, 90),
 		Error = Color3.fromRGB(222, 92, 84),
 		Font = Enum.Font.Code,
+		FontFace = Font.fromEnum(Enum.Font.Code),
 		TextSize = 13,
 	}
 
@@ -422,6 +423,90 @@ return function(Lib)
 			elseif def ~= nil then t[k] = v end
 		end
 		Lib:SetTheme(t)
+	end
+
+	Theme.CustomFonts = {
+		["Bubblegum Sans"] = "Bubblegum-Sans.ttf",
+		["Comfortaa"] = "Comfortaa-Regular.ttf",
+		["Figtree Medium"] = "Figtree-Medium.ttf",
+		["Figtree SemiBold"] = "Figtree-SemiBold.ttf",
+		["Google Sans Flex"] = "GoogleSansFlex_24pt-SemiBold.ttf",
+		["Hanken Grotesk"] = "HankenGrotesk-SemiBold.ttf",
+		["Inter"] = "Inter.ttf",
+		["Inter Bold"] = "InterBold.ttf",
+		["Inter Medium"] = "InterMedium.ttf",
+		["Inter SemiBold"] = "InterSemibold.ttf",
+		["Lato Bold"] = "Lato-Bold.ttf",
+		["Lexend Medium"] = "Lexend-Medium.ttf",
+		["Medodica"] = "MedodicaRegular.ttf",
+		["Minecraft"] = "MinecraftStandard.ttf",
+		["Minecraftia"] = "minecraftia.ttf",
+		["Monaco"] = "Monaco.ttf",
+		["NDS12"] = "NDS12.ttf",
+		["Outfit Medium"] = "Outfit-Medium.ttf",
+		["Pixel Operator"] = "PixelOperator.ttf",
+		["Poppins Medium"] = "Poppins-Medium.ttf",
+		["Proggy Clean"] = "ProggyClean.ttf",
+		["Proggy OTF"] = "ProggyOTF.otf",
+		["Proggy Square"] = "proggy-square.ttf",
+		["Proggy Tiny"] = "proggy-tiny.ttf",
+		["Prompt"] = "Prompt-Regular.ttf",
+		["Prompt Medium"] = "Prompt-Medium.ttf",
+		["Reactor7"] = "Reactor7.ttf",
+		["Roboto Mono"] = "RobotoMono-Regular.ttf",
+		["Smallest Pixel-7"] = "smallest_pixel-7.ttf",
+		["Tahoma"] = "tahoma.ttf",
+		["Tahoma Bold"] = "tahomabd.ttf",
+		["Tahoma 8px"] = "fs-tahoma-8px.ttf",
+		["Verdana"] = "verdana.ttf",
+		["Verdana Bold"] = "verdana-bold.ttf",
+		["Windows XP Tahoma"] = "windows-xp-tahoma.ttf",
+		["Basis33"] = "basis33.ttf",
+		["Cozette Vector"] = "cozette-vector.ttf",
+		["Lucida Console"] = "lucida-console.ttf",
+		["Open Sans PX"] = "open-sans-px.ttf",
+	}
+	Theme.CustomFontNames = { "Default (Code)" }
+	do
+		local names = {}
+		for k in pairs(Theme.CustomFonts) do table.insert(names, k) end
+		table.sort(names)
+		for _, k in ipairs(names) do table.insert(Theme.CustomFontNames, k) end
+	end
+
+	--- Downloads (if needed) and applies a custom font from sametexe001/luas.
+	function Lib:SetCustomFont(name)
+		if not name or name == "Default (Code)" then
+			Lib:SetTheme({ Font = Enum.Font.Code, FontFace = Font.fromEnum(Enum.Font.Code) })
+			return true
+		end
+		local file = Theme.CustomFonts[name]
+		if not file then return false end
+		local ok, err = pcall(function()
+			local HttpService = game:GetService("HttpService")
+			if isfolder and makefolder then
+				if not isfolder("latte-ui") then makefolder("latte-ui") end
+				if not isfolder("latte-ui/fonts") then makefolder("latte-ui/fonts") end
+			end
+			local fontPath = "latte-ui/fonts/" .. file
+			if not (isfile and isfile(fontPath)) then
+				local data = game:HttpGet("https://raw.githubusercontent.com/sametexe001/luas/main/fonts/" .. file)
+				writefile(fontPath, data)
+			end
+			local jsonPath = "latte-ui/fonts/" .. name:gsub("[^%w%-_]", "_") .. ".json"
+			if not (isfile and isfile(jsonPath)) then
+				local payload = HttpService:JSONEncode({
+					name = name,
+					faces = { { name = "Regular", weight = 400, style = "normal", assetId = getcustomasset(fontPath) } },
+				})
+				writefile(jsonPath, payload)
+			end
+			Lib:SetTheme({ FontFace = Font.new(getcustomasset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal) })
+		end)
+		if not ok and Lib.Notify then
+			Lib:Notify("Font load failed: " .. tostring(err), 3)
+		end
+		return ok
 	end
 
 	return Theme
@@ -532,13 +617,14 @@ return function(Lib)
 			local start = Vector2.new(input.Position.X, input.Position.Y)
 			local origin = frame.AbsolutePosition
 			local anchorOffset = frame.AbsoluteSize * frame.AnchorPoint
+			local parentPos = (frame.Parent and frame.Parent:IsA("GuiBase2d")) and frame.Parent.AbsolutePosition or Vector2.zero
 			Input.BeginDrag(input, function(move)
 				local delta = Vector2.new(move.Position.X, move.Position.Y) - start
 				local screen = Utility.ScreenSize()
 				local size = frame.AbsoluteSize
-				local x = math.clamp(origin.X + delta.X, 0, math.max(0, screen.X - size.X))
-				local y = math.clamp(origin.Y + delta.Y, 0, math.max(0, screen.Y - size.Y))
-				frame.Position = UDim2.fromOffset(math.floor(x + anchorOffset.X), math.floor(y + anchorOffset.Y))
+				local x = math.clamp(origin.X + delta.X, parentPos.X, math.max(parentPos.X, parentPos.X + screen.X - size.X))
+				local y = math.clamp(origin.Y + delta.Y, parentPos.Y, math.max(parentPos.Y, parentPos.Y + screen.Y - size.Y))
+				frame.Position = UDim2.fromOffset(math.floor(x - parentPos.X + anchorOffset.X), math.floor(y - parentPos.Y + anchorOffset.Y))
 			end, nil, "drag")
 		end)
 		Lib.Maid:Give(conn)
@@ -2924,8 +3010,8 @@ return function(Lib)
   assert(not self.Unloaded, "library is unloaded"); opts = opts or {}
   local self = setmetatable({ Window = nil, Tabs = {}, Maid = U.Maid.new(), Changed = Lib.Signal.new(), Visible = opts.Visible ~= false, TabStyle = opts.TabStyle or "Horizontal", Keybind = Lib.Input.NormalizeKey(opts.Keybind or Enum.KeyCode.RightShift), Title = opts.Title or "latte.lol" }, Window)
   self.Window = self
-  local screen = U.ScreenSize(); local size = opts.Size or UDim2.fromOffset(560, 600)
-  local w = math.min(size.X.Offset > 0 and size.X.Offset or 560, screen.X - 12); local h = math.min(size.Y.Offset > 0 and size.Y.Offset or 600, screen.Y - 12)
+  local screen = U.ScreenSize(); local size = opts.Size or UDim2.fromOffset(580, 440)
+  local w = math.min(size.X.Offset > 0 and size.X.Offset or 580, screen.X - 12); local h = math.min(size.Y.Offset > 0 and size.Y.Offset or 440, screen.Y - 12)
   self.FullSize = UDim2.fromOffset(math.max(200, w), math.max(180, h))
   self.Root = C("Frame", { Name = U.RandomName(), Active = true, ClipsDescendants = true, Visible = self.Visible, Size = self.FullSize, Position = UDim2.fromOffset(math.max(6, (screen.X - w) / 2), math.max(6, (screen.Y - h) / 2)), Parent = Lib.ScreenGui })
   self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background" }); U.Stroke(self.Root, "Border"); U.Stroke(self.Root, "Outline")
@@ -3260,6 +3346,7 @@ return function(Lib)
   local section = tab:AddSection("Appearance", side or "Right")
   local names = {}; for name in pairs(Lib.ThemeModule.Presets) do table.insert(names, name) end; table.sort(names)
   section:AddDropdown({ Text = "Theme", Values = names, Default = Lib.ThemeName, Callback = function(name) Lib:SetTheme(name) end })
+  section:AddDropdown({ Text = "Font", Values = Lib.ThemeModule.CustomFontNames, Default = "Default (Code)", Searchable = true, Callback = function(name) Lib:SetCustomFont(name) end })
   local pickers = {}
   for _, token in ipairs({ "Accent", "Outline", "Background" }) do
    pickers[token] = section:AddColorPicker({ Text = token, Default = Lib.Theme[token], Callback = function(color) Lib:SetTheme({ [token] = color }) end })

@@ -1,6 +1,6 @@
 --!nonstrict
 -- latte.lol bundled build. Load with:
--- local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/<you>/<repo>/main/Library.lua"))()
+-- local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/refs/heads/main/Library.lua?token=GHSAT0AAAAAAES7AOG6OD5FEPFJ627G3GF62YR4EYQ"))()
 local __factories = {}
 __factories["Utility"] = function()
 
@@ -2926,8 +2926,8 @@ return function(Lib)
  local Tab = {}; Tab.__index = Tab
  local function columns(self, parent)
   self.Scroll = C("ScrollingFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = parent })
-  Lib:Themed(self.Scroll, { ScrollBarImageColor3 = "Accent" }); U.Padding(self.Scroll, 10)
-  local full = C("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -4, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = self.Scroll }); U.List(full, 10)
+  Lib:Themed(self.Scroll, { ScrollBarImageColor3 = "Accent" }); U.Padding(parent, 10)
+  local full = C("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = self.Scroll }); U.List(full, 10)
   local pair = C("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 100000, Parent = full })
   self.Columns = { Full = full }
   for i, side in ipairs({ "Left", "Right" }) do

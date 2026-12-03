@@ -1,6 +1,6 @@
 --!nonstrict
 -- latte.lol bundled build. Load with:
--- local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/refs/heads/main/Library.lua?token=GHSAT0AAAAAAES7AOG6OD5FEPFJ627G3GF62YR4EYQ"))()
+-- local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/<you>/<repo>/main/Library.lua"))()
 local __factories = {}
 __factories["Utility"] = function()
 
@@ -3158,7 +3158,7 @@ return function(Lib)
  local RunService, Players = game:GetService("RunService"), game:GetService("Players")
  --- Creates a draggable title/game/build watermark with sampled FPS and ping.
  function Lib:CreateWatermark(opts)
-  opts = opts or {}; opts = table.clone(opts); opts.Size = opts.Size or UDim2.fromOffset(330, 28)
+  opts = opts or {}; opts = table.clone(opts); opts.Size = opts.Size or UDim2.fromOffset(420, 28)
   local self = Lib.Widget.new(opts.Title or "latte.lol", opts); self.Holder:Destroy()
   self.Header.Size = UDim2.new(1, -16, 1, 0)
   local connection; local function stop() if connection then connection:Disconnect(); connection = nil end end
@@ -3170,7 +3170,9 @@ return function(Lib)
     if elapsed < 1 then return end
     local fps = math.floor(frames / elapsed + 0.5); frames, elapsed = 0, 0
     local ping = 0; pcall(function() ping = math.floor(Players.LocalPlayer:GetNetworkPing() * 2000 + 0.5) end)
-    self.Header.Text = self.Title .. (opts.Game and " | " .. tostring(opts.Game) or "") .. (opts.Build and " | " .. tostring(opts.Build) or "") .. string.format(" | %d fps | %d ms", fps, ping)
+    local clock = os.date("%H:%M:%S")
+    local user = Players.LocalPlayer and Players.LocalPlayer.Name or "player"
+    self.Header.Text = self.Title .. (opts.Game and " | " .. tostring(opts.Game) or "") .. (opts.Build and " | " .. tostring(opts.Build) or "") .. string.format(" | %s | %d fps | %d ms | %s", user, fps, ping, clock)
    end)
   end
   self.Maid:Give(stop); self:_visibility(); Lib.Watermark = self; return self
@@ -3394,15 +3396,25 @@ end
 Lib.ScreenGui, Lib.PopupGui, Lib.TooltipGui, Lib.WidgetGui = gui(100), gui(200), gui(300), gui(150)
 -- Popup input overlays stay above widgets; tooltip remains above both.
 for i = 6, #factories do local name = factories[i]; local result = resolve(name)(Lib); if name == "Config" then Lib.Config = result end end
-local UIS = game:GetService("UserInputService")
+local UIS, RunService = game:GetService("UserInputService"), game:GetService("RunService")
 local originalBehavior, originalIcon = UIS.MouseBehavior, UIS.MouseIconEnabled
 local mouseCapture = Lib.Utility.Create("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(1, 1), Visible = false, Modal = true, Parent = Lib.ScreenGui })
---- Refreshes Roblox's modal mouse override without per-frame writes.
+local cursor = Lib.Utility.Create("Frame", { Size = UDim2.fromOffset(8, 8), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, Visible = false, ZIndex = 1000, Parent = Lib.TooltipGui })
+Lib:Themed(cursor, { BackgroundColor3 = "Accent" }); Lib.Utility.Stroke(cursor, "Outline")
+Lib.Maid:Give(RunService.RenderStepped:Connect(function()
+ if cursor.Visible then
+  local pos = UIS:GetMouseLocation()
+  cursor.Position = UDim2.fromOffset(pos.X, pos.Y)
+ end
+end))
+--- Refreshes Roblox's modal mouse override and custom cursor without per-frame writes.
 function Lib:RefreshMouse()
  local open = false; for _, window in ipairs(self.Windows) do if window.Visible and not window.Destroyed then open = true; break end end
- mouseCapture.Visible = open and self.UnlockMouse
- if open and self.UnlockMouse then UIS.MouseBehavior = Enum.MouseBehavior.Default else UIS.MouseBehavior = originalBehavior end
- UIS.MouseIconEnabled = originalIcon
+ local active = open and self.UnlockMouse
+ mouseCapture.Visible = active
+ cursor.Visible = active
+ if active then UIS.MouseBehavior = Enum.MouseBehavior.Default; UIS.MouseIconEnabled = false
+ else UIS.MouseBehavior = originalBehavior; UIS.MouseIconEnabled = originalIcon end
 end
 --- Returns a reusable context menu object.
 function Lib:CreateContextMenu(items, target, width) return self.ContextMenu.Show(items, target, width) end

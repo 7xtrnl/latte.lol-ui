@@ -391,7 +391,7 @@ return function(Lib)
 	Lib.ThemeModule = Theme
 
 	-- instance -> { property = token | function(theme) }
-	local registry = setmetatable({}, { __mode = "k" })
+	local registry = {}
 	Theme.Registry = registry
 
 	local function resolve(token)
@@ -399,28 +399,37 @@ return function(Lib)
 		return Lib.Theme[token]
 	end
 
+	local function track(inst)
+		local entry = registry[inst]
+		if entry then return entry end
+		entry = {}
+		registry[inst] = entry
+		pcall(function()
+			inst.Destroying:Connect(function() registry[inst] = nil end)
+		end)
+		return entry
+	end
+
 	--- Applies theme tokens to `inst` and keeps them in sync with future SetTheme calls.
 	--- `map` is { Property = "Token" } or { Property = function(theme) return value end }.
 	function Lib:Themed(inst, map)
-		local entry = registry[inst] or {}
+		local entry = track(inst)
 		for prop, token in pairs(map) do
 			entry[prop] = token
 			local v = resolve(token)
 			if v ~= nil then pcall(function() inst[prop] = v end) end
 		end
-		registry[inst] = entry
 		return inst
 	end
 
 	--- Like Themed, but animates to the new token values using the global tween settings.
 	function Lib:ThemedTween(inst, map, mult)
-		local entry = registry[inst] or {}
+		local entry = track(inst)
 		local goal = {}
 		for prop, token in pairs(map) do
 			entry[prop] = token
 			goal[prop] = resolve(token)
 		end
-		registry[inst] = entry
 		if Lib.Tween then Lib.Tween(inst, goal, mult) else for k, v in pairs(goal) do inst[k] = v end end
 		return inst
 	end
@@ -3031,9 +3040,9 @@ return function(Lib)
 	  self.Button = U.Text({ Text = (opts.Icon and tostring(opts.Icon) .. "  " or "") .. self.Name, Size = vertical and UDim2.new(1, 0, 0, 28) or UDim2.fromOffset(0, 28), AutomaticSize = vertical and Enum.AutomaticSize.None or Enum.AutomaticSize.X, Parent = owner.TabBar }, "DimText", "TextButton")
 	  U.Padding(self.Button, 0, 12); self.Maid:Give(self.Button)
 	  self.Indicator = C("Frame", {
-	   Position = vertical and UDim2.fromOffset(0, 4) or UDim2.new(0, 0, 1, -1),
-	   Size = vertical and UDim2.new(0, 2, 1, -8) or UDim2.new(1, 0, 0, 1),
-	   BackgroundTransparency = 1, Parent = self.Button,
+		   Position = vertical and UDim2.fromOffset(-12, 4) or UDim2.new(0, -12, 1, -1),
+		   Size = vertical and UDim2.new(0, 2, 1, -8) or UDim2.new(1, 24, 0, 1),
+		   BackgroundTransparency = 1, ZIndex = 3, Parent = self.Button,
 	  })
 	  Lib:Themed(self.Indicator, { BackgroundColor3 = "Accent" })
   self.Maid:Give(self.Button.Activated:Connect(function() self:Select() end)); columns(self, self.Root)
@@ -3133,9 +3142,9 @@ return function(Lib)
   end
 	  button("−", -30, function() self:Minimize(not self.Minimized) end); button("×", -2, function() self:SetVisible(false) end)
   local vertical = self.TabStyle == "Vertical"
-	  self.TabBar = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 32), Size = vertical and UDim2.new(0, 110, 1, -54) or UDim2.new(1, 0, 0, 28), Parent = self.Root })
+	  self.TabBar = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 32), Size = vertical and UDim2.new(0, 110, 1, -54) or UDim2.new(1, 0, 0, 28), ZIndex = 2, Parent = self.Root })
   U.List(self.TabBar, 0, vertical and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal)
-	  local tabLine = C("Frame", { Position = vertical and UDim2.fromOffset(110, 32) or UDim2.fromOffset(0, 59), Size = vertical and UDim2.new(0, 1, 1, -54) or UDim2.new(1, 0, 0, 1), ZIndex = 2, Parent = self.Root }); Lib:Themed(tabLine, { BackgroundColor3 = "Outline" })
+	  local tabLine = C("Frame", { Position = vertical and UDim2.fromOffset(110, 32) or UDim2.fromOffset(0, 59), Size = vertical and UDim2.new(0, 1, 1, -54) or UDim2.new(1, 0, 0, 1), ZIndex = 1, Parent = self.Root }); Lib:Themed(tabLine, { BackgroundColor3 = "Outline" })
   self.PageHolder = C("Frame", { ClipsDescendants = true, BackgroundTransparency = 0, Position = vertical and UDim2.fromOffset(111, 32) or UDim2.fromOffset(0, 60), Size = vertical and UDim2.new(1, -111, 1, -54) or UDim2.new(1, 0, 1, -82), Parent = self.Root }); Lib:Themed(self.PageHolder, { BackgroundColor3 = "Main", BackgroundTransparency = "WindowTransparency" })
   -- Customizable page background layer (custom image + procedural pixel pattern)
   self.BackgroundLayer = C("Frame", { Name = "BackgroundLayer", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = self.PageHolder })

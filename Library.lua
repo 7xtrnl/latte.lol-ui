@@ -345,6 +345,7 @@ return function(Lib)
 		BackgroundPattern = "None",             -- "None" | "Dots" | "Grid" | "Scanlines" | "Checkers"
 		BackgroundPatternTransparency = 0.9,
 		BackgroundImage = "",                   -- "rbxassetid://..." or custom asset path
+		BackgroundPreset = "None",              -- name registered with Lib:RegisterBackground
 		BackgroundImageTransparency = 0.82,
 		BackgroundImageScale = "Crop",          -- "Crop" | "Tile" | "Stretch" | "Fit"
 		BackgroundTileSize = 128,
@@ -455,6 +456,7 @@ return function(Lib)
 				BackgroundPattern = Lib.Theme.BackgroundPattern,
 				BackgroundPatternTransparency = Lib.Theme.BackgroundPatternTransparency,
 				BackgroundImage = Lib.Theme.BackgroundImage,
+				BackgroundPreset = Lib.Theme.BackgroundPreset,
 				BackgroundImageTransparency = Lib.Theme.BackgroundImageTransparency,
 				BackgroundImageScale = Lib.Theme.BackgroundImageScale,
 				BackgroundTileSize = Lib.Theme.BackgroundTileSize,
@@ -3539,6 +3541,400 @@ return function(Lib)
 end
 
 end
+__factories["Windows/Visuals"] = function()
+
+--[[ latte.lol · Visuals
+	Web images (download once, cached in the workspace), named background presets,
+	a GUI-based player ESP and a live ESP preview for the menu. ]]
+return function(Lib)
+	local U, C = Lib.Utility, Lib.Utility.Create
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local LocalPlayer = Players.LocalPlayer
+
+	---------------------------------------------------------------- Web images
+	local imageCache = {}
+	local function assetFolder() return Lib.Folder .. "/assets" end
+	local function fileNameFor(url)
+		local hash = 5381
+		for i = 1, #url do hash = (hash * 33 + url:byte(i)) % 4294967296 end
+		local base = (url:gsub("[?#].*$", "")):match("([^/]+)$") or "image"
+		base = base:gsub("[^%w%-_%.]", "")
+		if base == "" then base = "image" end
+		if not base:find("%.") then base = base .. ".png" end
+		return string.format("%08x-%s", hash, base)
+	end
+	local function download(url)
+		local ok, body = pcall(function() return game:HttpGet(url) end)
+		if ok and type(body) == "string" and #body > 0 then return body end
+		local req = (type(request) == "function" and request) or (type(http_request) == "function" and http_request) or (type(syn) == "table" and syn.request) or nil
+		if req then
+			local ok2, res = pcall(req, { Url = url, Method = "GET" })
+			if ok2 and type(res) == "table" and (res.StatusCode == nil or res.StatusCode == 200) and type(res.Body) == "string" then return res.Body end
+		end
+		return nil
+	end
+
+	--- Downloads an image once, stores it in the executor workspace and returns a loadable asset string.
+	--- Yields. Returns nil, reason when the executor cannot do it or the download fails.
+	function Lib:WebImage(url, fileName)
+		url = tostring(url or "")
+		if url == "" then return "" end
+		if not url:match("^https?://") then return url end -- rbxassetid:// and friends pass through
+		if imageCache[url] then return imageCache[url] end
+		local getAsset = (type(getcustomasset) == "function" and getcustomasset) or (type(getsynasset) == "function" and getsynasset) or nil
+		if not getAsset or type(writefile) ~= "function" then return nil, "this executor has no getcustomasset" end
+		pcall(function()
+			if isfolder and not isfolder(Lib.Folder) then makefolder(Lib.Folder) end
+			if isfolder and not isfolder(assetFolder()) then makefolder(assetFolder()) end
+		end)
+		local path = assetFolder() .. "/" .. (fileName or fileNameFor(url))
+		local exists = false
+		pcall(function() exists = type(isfile) == "function" and isfile(path) end)
+		if not exists then
+			local body = download(url)
+			if not body or #body < 64 or body:sub(1, 1) == "<" or body:sub(1, 3) == "404" then return nil, "could not download " .. url end
+			local ok, err = pcall(writefile, path, body)
+			if not ok then return nil, "could not save image: " .. tostring(err) end
+		end
+		local ok, asset = pcall(getAsset, path)
+		if not ok or type(asset) ~= "string" or asset == "" then return nil, "could not load saved image" end
+		imageCache[url] = asset
+		return asset
+	end
+
+	---------------------------------------------------------------- Background presets
+	local assetBase = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/"
+	Lib.Backgrounds = { None = "" }
+	Lib.BackgroundNames = { "None" }
+	local appliedBackground, backgroundRequest = "None", 0
+
+	--- Adds (or replaces) a named background. `url` may be a web link or a Roblox asset id string.
+	function Lib:RegisterBackground(name, url)
+		assert(type(name) == "string" and name ~= "" and type(url) == "string", "RegisterBackground(name, url) expects two strings")
+		if Lib.Backgrounds[name] == nil then table.insert(Lib.BackgroundNames, name) end
+		Lib.Backgrounds[name] = url
+		if Lib._backgroundDropdowns then
+			for _, dropdown in ipairs(Lib._backgroundDropdowns) do pcall(function() dropdown:SetValues(Lib.BackgroundNames) end) end
+		end
+		return name
+	end
+
+	--- Switches the window background to a registered preset ("None" clears it).
+	function Lib:SetBackground(name)
+		name = name or "None"
+		local url = Lib.Backgrounds[name]
+		if url == nil then Lib:Notify("unknown background: " .. tostring(name), 3, "warning"); return false end
+		appliedBackground = name
+		backgroundRequest += 1
+		local request = backgroundRequest
+		if url == "" then Lib:SetTheme({ BackgroundPreset = name, BackgroundImage = "" }); return true end
+		if Lib.Theme.BackgroundPreset ~= name then Lib:SetTheme({ BackgroundPreset = name }) end
+		task.spawn(function()
+			local asset, reason = Lib:WebImage(url)
+			if Lib.Unloaded or request ~= backgroundRequest then return end
+			if asset then Lib:SetTheme({ BackgroundImage = asset })
+			else Lib:Notify("background failed: " .. tostring(reason), 4, "warning") end
+		end)
+		return true
+	end
+
+	Lib:RegisterBackground("Clean Espresso", assetBase .. "clean-espresso.png")
+	Lib:RegisterBackground("Anime Spill", assetBase .. "anime-spill.png")
+	Lib:RegisterBackground("Smug Cat", assetBase .. "smug-cat.png")
+	Lib:RegisterBackground("Lofi Rooftop", assetBase .. "lofi-rooftop.png")
+
+	-- A loaded config only stores the preset name; fetch its image again when it changes.
+	Lib.Maid:Give(Lib.ThemeModule.Changed:Connect(function(theme)
+		local name = theme.BackgroundPreset or "None"
+		if name ~= appliedBackground and Lib.Backgrounds[name] ~= nil then Lib:SetBackground(name) end
+	end))
+
+	---------------------------------------------------------------- ESP
+	local ESP = {
+		Objects = {}, Changed = Lib.Signal.new(), Maid = U.Maid.new(), Created = false,
+		Settings = {
+			Enabled = false, Box = true, Name = true, HealthBar = true, Distance = false,
+			Tracer = false, Chams = false, TeamCheck = false, MaxDistance = 2000,
+			BoxColor = Color3.fromRGB(255, 120, 120), ChamsColor = Color3.fromRGB(198, 149, 99),
+			TextColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.6,
+		},
+	}
+	Lib.ESP = ESP
+	local BLACK = Color3.new(0, 0, 0)
+	local LOW, HIGH = Color3.fromRGB(222, 92, 84), Color3.fromRGB(120, 200, 120)
+
+	local function espText(parent)
+		local label = C("TextLabel", {
+			BackgroundTransparency = 1, Text = "", TextSize = 12, TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0.4, TextStrokeColor3 = BLACK, Size = UDim2.fromOffset(200, 14),
+			AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Parent = parent,
+		})
+		Lib:Themed(label, { FontFace = "FontFace" })
+		return label
+	end
+	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
+	local function buildParts(parent)
+		local o = {}
+		o.Outline = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
+		o.OutlineStroke = C("UIStroke", { Color = BLACK, Thickness = 3, Transparency = 0.35, LineJoinMode = Enum.LineJoinMode.Miter, Parent = o.Outline })
+		o.Box = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
+		o.BoxStroke = C("UIStroke", { Thickness = 1, LineJoinMode = Enum.LineJoinMode.Miter, Parent = o.Box })
+		o.HealthBack = C("Frame", { BackgroundColor3 = BLACK, BackgroundTransparency = 0.3, Visible = false, Parent = parent })
+		o.HealthFill = C("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 1, 1, -1), Size = UDim2.new(1, -2, 1, -2), BackgroundColor3 = HIGH, Parent = o.HealthBack })
+		o.Tracer = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
+		o.NameLabel = espText(parent)
+		o.DistanceLabel = espText(parent)
+		return o
+	end
+	--- Lays the pieces out around a screen rectangle (x, y = top-left corner in pixels).
+	local function layoutParts(o, s, x, y, w, h, name, health, distance)
+		o.Box.Visible = s.Box; o.Outline.Visible = s.Box
+		if s.Box then
+			o.Box.Position = UDim2.fromOffset(x, y); o.Box.Size = UDim2.fromOffset(w, h)
+			o.Outline.Position = o.Box.Position; o.Outline.Size = o.Box.Size
+			o.BoxStroke.Color = s.BoxColor
+		end
+		o.HealthBack.Visible = s.HealthBar
+		if s.HealthBar then
+			health = math.clamp(health or 1, 0, 1)
+			o.HealthBack.Position = UDim2.fromOffset(x - 7, y - 1); o.HealthBack.Size = UDim2.fromOffset(4, h + 2)
+			o.HealthFill.Size = UDim2.new(1, -2, health, -2)
+			o.HealthFill.BackgroundColor3 = LOW:Lerp(HIGH, health)
+		end
+		o.NameLabel.Visible = s.Name
+		if s.Name then
+			o.NameLabel.Text = name or ""; o.NameLabel.TextColor3 = s.TextColor
+			o.NameLabel.Position = UDim2.fromOffset(x + w / 2, y - 16)
+		end
+		o.DistanceLabel.Visible = s.Distance
+		if s.Distance then
+			o.DistanceLabel.Text = "[" .. tostring(math.floor((distance or 0) + 0.5)) .. "m]"; o.DistanceLabel.TextColor3 = s.TextColor
+			o.DistanceLabel.Position = UDim2.fromOffset(x + w / 2, y + h + 2)
+		end
+	end
+	local function hideParts(o)
+		o.Box.Visible = false; o.Outline.Visible = false; o.HealthBack.Visible = false
+		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false
+	end
+
+	local function addPlayer(player)
+		if player == LocalPlayer or ESP.Objects[player] or not ESP.Gui then return end
+		local holder = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = ESP.Gui })
+		local o = buildParts(holder)
+		o.Holder = holder
+		o.Highlight = C("Highlight", {
+			Enabled = false, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+			OutlineTransparency = 0, Parent = ESP.Gui,
+		})
+		ESP.Objects[player] = o
+	end
+	local function removePlayer(player)
+		local o = ESP.Objects[player]
+		if not o then return end
+		ESP.Objects[player] = nil
+		pcall(function() o.Holder:Destroy() end); pcall(function() o.Highlight:Destroy() end)
+	end
+
+	local wasActive = false
+	local function step()
+		local s = ESP.Settings
+		if not s.Enabled then
+			if wasActive then
+				wasActive = false
+				for _, o in pairs(ESP.Objects) do hideParts(o); o.Highlight.Enabled = false; o.Highlight.Adornee = nil end
+			end
+			return
+		end
+		wasActive = true
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		local view = cam.ViewportSize
+		local myTeam = LocalPlayer and LocalPlayer.Team
+		for player, o in pairs(ESP.Objects) do
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+			local show = root ~= nil and hum ~= nil and hum.Health > 0
+			if show and s.TeamCheck and myTeam ~= nil and player.Team == myTeam then show = false end
+			local distance = 0
+			if show then
+				distance = (cam.CFrame.Position - root.Position).Magnitude
+				show = distance <= (tonumber(s.MaxDistance) or 2000)
+			end
+			local chams = show and s.Chams
+			o.Highlight.Enabled = chams
+			o.Highlight.Adornee = chams and char or nil
+			if chams then
+				o.Highlight.FillColor = s.ChamsColor; o.Highlight.OutlineColor = s.ChamsColor
+				o.Highlight.FillTransparency = math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
+			end
+			local drawn = false
+			if show then
+				local top = cam:WorldToViewportPoint(root.Position + Vector3.new(0, 2.7, 0))
+				local bottom = cam:WorldToViewportPoint(root.Position - Vector3.new(0, 3.1, 0))
+				if top.Z > 0 and bottom.Z > 0 then
+					local h = math.abs(bottom.Y - top.Y)
+					if h >= 3 then
+						drawn = true
+						local w = h * 0.6
+						local cx = (top.X + bottom.X) / 2
+						local x, y = math.floor(cx - w / 2), math.floor(math.min(top.Y, bottom.Y))
+						w, h = math.floor(w), math.floor(h)
+						layoutParts(o, s, x, y, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
+						o.Tracer.Visible = s.Tracer
+						if s.Tracer then
+							local fromX, fromY = view.X / 2, view.Y
+							local toX, toY = cx, y + h
+							local dx, dy = toX - fromX, toY - fromY
+							o.Tracer.BackgroundColor3 = s.BoxColor
+							o.Tracer.Position = UDim2.fromOffset((fromX + toX) / 2, (fromY + toY) / 2)
+							o.Tracer.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), 1)
+							o.Tracer.Rotation = math.deg(math.atan2(dy, dx))
+						end
+					end
+				end
+			end
+			if not drawn then hideParts(o) end
+		end
+	end
+
+	function ESP:Set(a, b)
+		local changes = type(a) == "table" and a or { [a] = b }
+		for key, value in pairs(changes) do
+			self.Settings[key] = value
+		end
+		self.Changed:Fire(self.Settings)
+		return self
+	end
+	function ESP:Get(key) if key then return self.Settings[key] end; return self.Settings end
+	function ESP:OnChanged(fn) return self.Changed:Connect(fn) end
+	function ESP:Destroy()
+		if not self.Created then return end
+		self.Created = false; self.Settings.Enabled = false
+		for player in pairs(table.clone(self.Objects)) do removePlayer(player) end
+		self.Maid:Clean(); self.Gui = nil; wasActive = false
+	end
+
+	--- Creates the player ESP (box, name, health bar, distance, tracer, chams). Safe to call twice.
+	--- Nothing is drawn until Enabled is true.
+	function Lib:CreateESP(settings)
+		assert(not self.Unloaded, "library is unloaded")
+		if not ESP.Created then
+			ESP.Created = true
+			ESP.Gui = C("ScreenGui", { Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 50, Parent = Lib.ScreenGui.Parent })
+			ESP.Maid:Give(ESP.Gui)
+			ESP.Maid:Give(Players.PlayerAdded:Connect(addPlayer))
+			ESP.Maid:Give(Players.PlayerRemoving:Connect(removePlayer))
+			ESP.Maid:Give(RunService.RenderStepped:Connect(step))
+			for _, player in ipairs(Players:GetPlayers()) do addPlayer(player) end
+		end
+		if type(settings) == "table" then ESP:Set(settings) end
+		return ESP
+	end
+
+	--- Changes ESP settings: Lib:SetESP({ Enabled = true, Chams = false }) or Lib:SetESP("Box", true).
+	function Lib:SetESP(a, b)
+		if not ESP.Created then Lib:CreateESP() end
+		return ESP:Set(a, b)
+	end
+	Lib.Maid:Give(function() ESP:Destroy(); ESP.Changed:Destroy() end)
+
+	---------------------------------------------------------------- ESP preview
+	--- Adds a live preview to a section: a copy of your character with the current ESP settings drawn on it.
+	function Lib:CreateESPPreview(section, opts)
+		opts = opts or {}
+		local image = section:AddImage({ Viewport = true, Height = opts.Height or 230, IgnoreConfig = true })
+		local self = { Element = image, Maid = U.Maid.new() }
+		local overlay = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ClipsDescendants = true, ZIndex = 2, Parent = image.Root })
+		local parts = buildParts(overlay)
+		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2, Parent = overlay }, "DimText")
+		local modelSize, lastChams, lastChamsColor = nil, nil, nil
+
+		local function draw()
+			if self.Destroyed then return end
+			local s = ESP.Settings
+			empty.Visible = image.Model == nil
+			if not image.Model or not modelSize then hideParts(parts); return end
+			local area = image.Display.AbsoluteSize
+			local h = math.floor(area.Y * 0.74)
+			local w = math.floor(math.min(area.X - 40, h * math.clamp(modelSize.X / modelSize.Y, 0.45, 0.85)))
+			local x, y = math.floor((area.X - w) / 2), math.floor((area.Y - h) / 2)
+			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", 0.75, 25)
+			parts.Tracer.Visible = s.Tracer
+			if s.Tracer then
+				local length = math.max(0, area.Y - (y + h))
+				parts.Tracer.BackgroundColor3 = s.BoxColor
+				parts.Tracer.Position = UDim2.fromOffset(area.X / 2, y + h + length / 2)
+				parts.Tracer.Size = UDim2.fromOffset(length, 1); parts.Tracer.Rotation = 90
+			end
+		end
+
+		--- Takes a fresh copy of the character (or opts.Model) and redraws.
+		function self:Refresh()
+			if self.Destroyed then return self end
+			local source = opts.Model or (LocalPlayer and LocalPlayer.Character)
+			if typeof(source) == "Instance" then
+				pcall(function()
+					local was = source.Archivable
+					source.Archivable = true
+					image:Set(source, true)
+					source.Archivable = was
+				end)
+			end
+			local model = image.Model
+			if model then
+				pcall(function()
+					for _, d in ipairs(model:GetDescendants()) do
+						if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy() end
+					end
+					local s = ESP.Settings
+					if s.Chams then
+						for _, d in ipairs(model:GetDescendants()) do
+							if d:IsA("BasePart") then
+								d.Color = s.ChamsColor; d.Material = Enum.Material.Neon
+								if d:IsA("MeshPart") then d.TextureID = "" end
+							elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") then d:Destroy()
+							elseif d:IsA("SpecialMesh") then d.TextureId = "" end
+						end
+					end
+					local cf, size = model:GetBoundingBox()
+					modelSize = size
+					local root = model:FindFirstChild("HumanoidRootPart")
+					local look = root and root.CFrame.LookVector or cf.LookVector
+					local distance = (size.Y / 2) / math.tan(math.rad(image.Camera.FieldOfView / 2)) * 1.35 + size.Z / 2
+					image.Camera.CFrame = CFrame.lookAt(cf.Position + look * distance, cf.Position)
+				end)
+			end
+			lastChams, lastChamsColor = ESP.Settings.Chams, ESP.Settings.ChamsColor
+			draw()
+			return self
+		end
+		function self:Destroy()
+			if self.Destroyed then return end
+			self.Destroyed = true; self.Maid:Clean()
+			pcall(function() image:Destroy() end)
+		end
+
+		self.Maid:Give(ESP.Changed:Connect(function(s)
+			if s.Chams ~= lastChams or (s.Chams and s.ChamsColor ~= lastChamsColor) then self:Refresh() else draw() end
+		end))
+		self.Maid:Give(image.Display:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw))
+		if LocalPlayer and not opts.Model then
+			self.Maid:Give(LocalPlayer.CharacterAdded:Connect(function()
+				task.delay(1.5, function() self:Refresh() end)
+			end))
+		end
+		self.Maid:Give(image.Root.Destroying:Connect(function() self.Destroyed = true; self.Maid:Clean() end))
+		Lib.Maid:Give(self)
+		task.defer(function() self:Refresh() end)
+		return self
+	end
+
+	return true
+end
+
+end
 __factories["Windows/Presets"] = function()
 
 return function(Lib)
@@ -3572,6 +3968,10 @@ return function(Lib)
   section:AddSlider({ Text = "Rainbow speed", Min = 0.05, Max = 1, Default = Lib.Theme.RainbowSpeed, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ RainbowSpeed = v }) end })
   section:AddDropdown({ Text = "Background pattern", Values = { "None", "Dots", "Grid", "Scanlines", "Checkers" }, Default = Lib.Theme.BackgroundPattern, Callback = function(v) Lib:SetTheme({ BackgroundPattern = v }) end })
   section:AddSlider({ Text = "Pattern opacity", Min = 0, Max = 1, Default = 1 - Lib.Theme.BackgroundPatternTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ BackgroundPatternTransparency = 1 - v }) end })
+  local backgrounds = section:AddDropdown({ Text = "Background preset", Values = Lib.BackgroundNames, Default = Lib.Theme.BackgroundPreset or "None", IgnoreConfig = true, Callback = function(name) Lib:SetBackground(name) end })
+  Lib._backgroundDropdowns = Lib._backgroundDropdowns or {}; table.insert(Lib._backgroundDropdowns, backgrounds)
+  section.Maid:Give(Lib.ThemeModule.Changed:Connect(function(theme) local name = theme.BackgroundPreset or "None"; if backgrounds:Get() ~= name then backgrounds:Set(name, true) end end))
+  section.Maid:Give(function() local i = table.find(Lib._backgroundDropdowns, backgrounds); if i then table.remove(Lib._backgroundDropdowns, i) end end)
   section:AddInput({ Text = "Background image", Default = Lib.Theme.BackgroundImage, Placeholder = "rbxassetid://...", Finished = true, Callback = function(v) Lib:SetTheme({ BackgroundImage = v }) end })
   section:AddDropdown({ Text = "Image scale", Values = { "Crop", "Tile", "Stretch", "Fit" }, Default = Lib.Theme.BackgroundImageScale, Callback = function(v) Lib:SetTheme({ BackgroundImageScale = v }) end })
   section:AddSlider({ Text = "Image opacity", Min = 0, Max = 1, Default = 1 - Lib.Theme.BackgroundImageTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ BackgroundImageTransparency = 1 - v }) end })
@@ -3728,7 +4128,7 @@ local factories = {
  "Components/Dropdown", "Components/Textbox", "Components/Label", "Components/Keybind",
  "Components/ColorPicker", "Components/List", "Components/Image", "Components/Progress",
  "Windows/Section", "Windows/Tab", "Windows/Window", "Windows/Widgets", "Windows/Console",
- "Windows/Watermark", "Windows/KeybindList", "Windows/Notifications", "Windows/Playerlist", "Windows/Presets", "Windows/Intro",
+ "Windows/Watermark", "Windows/KeybindList", "Windows/Notifications", "Windows/Playerlist", "Windows/Visuals", "Windows/Presets", "Windows/Intro",
 }
 local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()

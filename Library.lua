@@ -3652,69 +3652,113 @@ return function(Lib)
 
 	---------------------------------------------------------------- ESP
 	local ESP = {
-		Objects = {}, Changed = Lib.Signal.new(), Maid = U.Maid.new(), Created = false,
+		Objects = {}, Changed = Lib.Signal.new(), Maid = U.Maid.new(), Created = false, Version = 0,
 		Settings = {
 			Enabled = false, Box = true, Name = true, HealthBar = true, Distance = false,
 			Tracer = false, Chams = false, TeamCheck = false, MaxDistance = 2000,
-			BoxColor = Color3.fromRGB(255, 120, 120), ChamsColor = Color3.fromRGB(198, 149, 99),
+			Glow = true, Gradient = true, Fill = true,
+			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
+			ChamsColor = Color3.fromRGB(198, 149, 99),
 			TextColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.6,
 		},
 	}
 	Lib.ESP = ESP
-	local BLACK = Color3.new(0, 0, 0)
-	local LOW, HIGH = Color3.fromRGB(222, 92, 84), Color3.fromRGB(120, 200, 120)
+	local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+	local LOW, MID, HIGH = Color3.fromRGB(235, 87, 87), Color3.fromRGB(240, 200, 90), Color3.fromRGB(110, 220, 140)
 
-	local function espText(parent)
+	local function espText(parent, size)
 		local label = C("TextLabel", {
-			BackgroundTransparency = 1, Text = "", TextSize = 12, TextColor3 = Color3.new(1, 1, 1),
-			TextStrokeTransparency = 0.4, TextStrokeColor3 = BLACK, Size = UDim2.fromOffset(200, 14),
+			BackgroundTransparency = 1, Text = "", TextSize = size or 12, TextColor3 = WHITE,
+			TextStrokeTransparency = 1, Size = UDim2.fromOffset(220, 14),
 			AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Parent = parent,
 		})
 		Lib:Themed(label, { FontFace = "FontFace" })
+		C("UIStroke", { Color = BLACK, Thickness = 1, Transparency = 0.35, LineJoinMode = Enum.LineJoinMode.Round, Parent = label })
 		return label
+	end
+	local function glowFrame(parent, thickness, transparency)
+		local frame = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
+		C("UICorner", { CornerRadius = UDim.new(0, 4), Parent = frame })
+		local stroke = C("UIStroke", { Color = WHITE, Thickness = thickness, Transparency = transparency, LineJoinMode = Enum.LineJoinMode.Round, Parent = frame })
+		return frame, C("UIGradient", { Rotation = 90, Parent = stroke })
 	end
 	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
 	local function buildParts(parent)
-		local o = {}
-		o.Outline = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
-		o.OutlineStroke = C("UIStroke", { Color = BLACK, Thickness = 3, Transparency = 0.35, LineJoinMode = Enum.LineJoinMode.Miter, Parent = o.Outline })
-		o.Box = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
-		o.BoxStroke = C("UIStroke", { Thickness = 1, LineJoinMode = Enum.LineJoinMode.Miter, Parent = o.Box })
-		o.HealthBack = C("Frame", { BackgroundColor3 = BLACK, BackgroundTransparency = 0.3, Visible = false, Parent = parent })
-		o.HealthFill = C("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 1, 1, -1), Size = UDim2.new(1, -2, 1, -2), BackgroundColor3 = HIGH, Parent = o.HealthBack })
-		o.Tracer = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
-		o.NameLabel = espText(parent)
-		o.DistanceLabel = espText(parent)
+		local o = { Version = -1 }
+		o.Glow2, o.Glow2Gradient = glowFrame(parent, 9, 0.93)
+		o.Glow1, o.Glow1Gradient = glowFrame(parent, 4, 0.8)
+		o.Box = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Visible = false, Parent = parent })
+		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = o.Box })
+		o.FillGradient = C("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.97, 0.8), Parent = o.Box })
+		o.BoxStroke = C("UIStroke", { Color = WHITE, Thickness = 1.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = o.Box })
+		o.BoxGradient = C("UIGradient", { Rotation = 90, Parent = o.BoxStroke })
+		o.HealthBack = C("Frame", { BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Visible = false, Parent = parent })
+		C("UICorner", { CornerRadius = UDim.new(0, 2), Parent = o.HealthBack })
+		o.HealthGlow = C("UIStroke", { Color = HIGH, Thickness = 2, Transparency = 0.8, Parent = o.HealthBack })
+		o.HealthClip = C("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 1, 1, -1), Size = UDim2.new(1, -2, 0, 0), Parent = o.HealthBack })
+		o.HealthFill = C("Frame", { BackgroundColor3 = WHITE, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0), Parent = o.HealthClip })
+		C("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, HIGH), ColorSequenceKeypoint.new(0.55, MID), ColorSequenceKeypoint.new(1, LOW) }), Parent = o.HealthFill })
+		o.Tracer = C("Frame", { BackgroundColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
+		o.TracerGradient = C("UIGradient", { Transparency = NumberSequence.new(1, 0.1), Parent = o.Tracer })
+		o.NameLabel = espText(parent, 12)
+		o.NameGradient = C("UIGradient", { Parent = o.NameLabel })
+		o.DistanceLabel = espText(parent, 11)
 		return o
+	end
+	--- Pushes colours into the pieces; only does work after a setting changed.
+	local function applyStyle(o, s)
+		if o.Version == ESP.Version then return end
+		o.Version = ESP.Version
+		local first = s.BoxColor
+		local second = s.Gradient and (s.BoxColor2 or first) or first
+		local colors = ColorSequence.new(first, second)
+		o.BoxGradient.Color = colors; o.FillGradient.Color = colors
+		o.Glow1Gradient.Color = colors; o.Glow2Gradient.Color = colors; o.TracerGradient.Color = colors
+		o.NameGradient.Color = s.Gradient and ColorSequence.new(WHITE:Lerp(first, 0.35), WHITE:Lerp(second, 0.75)) or ColorSequence.new(s.TextColor)
+		o.Box.BackgroundTransparency = s.Fill and 0 or 1
+		o.HealthGlow.Enabled = s.Glow == true
+		o.DistanceLabel.TextColor3 = s.TextColor; o.DistanceLabel.TextTransparency = 0.25
 	end
 	--- Lays the pieces out around a screen rectangle (x, y = top-left corner in pixels).
 	local function layoutParts(o, s, x, y, w, h, name, health, distance)
-		o.Box.Visible = s.Box; o.Outline.Visible = s.Box
+		applyStyle(o, s)
+		local glow = s.Box and s.Glow == true
+		o.Box.Visible = s.Box; o.Glow1.Visible = glow; o.Glow2.Visible = glow
 		if s.Box then
-			o.Box.Position = UDim2.fromOffset(x, y); o.Box.Size = UDim2.fromOffset(w, h)
-			o.Outline.Position = o.Box.Position; o.Outline.Size = o.Box.Size
-			o.BoxStroke.Color = s.BoxColor
+			local position, size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
+			o.Box.Position = position; o.Box.Size = size
+			if glow then o.Glow1.Position = position; o.Glow1.Size = size; o.Glow2.Position = position; o.Glow2.Size = size end
 		end
 		o.HealthBack.Visible = s.HealthBar
 		if s.HealthBar then
 			health = math.clamp(health or 1, 0, 1)
-			o.HealthBack.Position = UDim2.fromOffset(x - 7, y - 1); o.HealthBack.Size = UDim2.fromOffset(4, h + 2)
-			o.HealthFill.Size = UDim2.new(1, -2, health, -2)
-			o.HealthFill.BackgroundColor3 = LOW:Lerp(HIGH, health)
+			o.HealthBack.Position = UDim2.fromOffset(x - 9, y); o.HealthBack.Size = UDim2.fromOffset(4, h)
+			o.HealthClip.Size = UDim2.new(1, -2, 0, math.floor((h - 2) * health + 0.5))
+			o.HealthFill.Size = UDim2.new(1, 0, 0, h - 2)
+			if s.Glow then o.HealthGlow.Color = health < 0.5 and LOW:Lerp(MID, health * 2) or MID:Lerp(HIGH, (health - 0.5) * 2) end
 		end
 		o.NameLabel.Visible = s.Name
 		if s.Name then
-			o.NameLabel.Text = name or ""; o.NameLabel.TextColor3 = s.TextColor
-			o.NameLabel.Position = UDim2.fromOffset(x + w / 2, y - 16)
+			o.NameLabel.Text = name or ""
+			o.NameLabel.Position = UDim2.fromOffset(x + w / 2, y - 18)
 		end
 		o.DistanceLabel.Visible = s.Distance
 		if s.Distance then
-			o.DistanceLabel.Text = "[" .. tostring(math.floor((distance or 0) + 0.5)) .. "m]"; o.DistanceLabel.TextColor3 = s.TextColor
-			o.DistanceLabel.Position = UDim2.fromOffset(x + w / 2, y + h + 2)
+			o.DistanceLabel.Text = tostring(math.floor((distance or 0) + 0.5)) .. "m"
+			o.DistanceLabel.Position = UDim2.fromOffset(x + w / 2, y + h + 4)
 		end
 	end
+	--- Draws the tracer as a line that fades in from its start point.
+	local function layoutTracer(o, s, fromX, fromY, toX, toY)
+		o.Tracer.Visible = s.Tracer
+		if not s.Tracer then return end
+		local dx, dy = toX - fromX, toY - fromY
+		o.Tracer.Position = UDim2.fromOffset((fromX + toX) / 2, (fromY + toY) / 2)
+		o.Tracer.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), s.Glow and 2 or 1)
+		o.Tracer.Rotation = math.deg(math.atan2(dy, dx))
+	end
 	local function hideParts(o)
-		o.Box.Visible = false; o.Outline.Visible = false; o.HealthBack.Visible = false
+		o.Box.Visible = false; o.Glow1.Visible = false; o.Glow2.Visible = false; o.HealthBack.Visible = false
 		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false
 	end
 
@@ -3766,7 +3810,8 @@ return function(Lib)
 			o.Highlight.Enabled = chams
 			o.Highlight.Adornee = chams and char or nil
 			if chams then
-				o.Highlight.FillColor = s.ChamsColor; o.Highlight.OutlineColor = s.ChamsColor
+				o.Highlight.FillColor = s.ChamsColor
+				o.Highlight.OutlineColor = s.Glow and WHITE:Lerp(s.ChamsColor, 0.6) or s.ChamsColor
 				o.Highlight.FillTransparency = math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
 			end
 			local drawn = false
@@ -3782,16 +3827,7 @@ return function(Lib)
 						local x, y = math.floor(cx - w / 2), math.floor(math.min(top.Y, bottom.Y))
 						w, h = math.floor(w), math.floor(h)
 						layoutParts(o, s, x, y, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
-						o.Tracer.Visible = s.Tracer
-						if s.Tracer then
-							local fromX, fromY = view.X / 2, view.Y
-							local toX, toY = cx, y + h
-							local dx, dy = toX - fromX, toY - fromY
-							o.Tracer.BackgroundColor3 = s.BoxColor
-							o.Tracer.Position = UDim2.fromOffset((fromX + toX) / 2, (fromY + toY) / 2)
-							o.Tracer.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), 1)
-							o.Tracer.Rotation = math.deg(math.atan2(dy, dx))
-						end
+						layoutTracer(o, s, view.X / 2, view.Y, cx, y + h)
 					end
 				end
 			end
@@ -3804,6 +3840,7 @@ return function(Lib)
 		for key, value in pairs(changes) do
 			self.Settings[key] = value
 		end
+		self.Version += 1
 		self.Changed:Fire(self.Settings)
 		return self
 	end
@@ -3841,91 +3878,190 @@ return function(Lib)
 	Lib.Maid:Give(function() ESP:Destroy(); ESP.Changed:Destroy() end)
 
 	---------------------------------------------------------------- ESP preview
-	--- Adds a live preview to a section: a copy of your character with the current ESP settings drawn on it.
+	local function isShown(gui)
+		local current = gui
+		while current do
+			if current:IsA("GuiObject") and not current.Visible then return false end
+			if current:IsA("ScreenGui") then return current.Enabled end
+			current = current.Parent
+		end
+		return false
+	end
+
+	--- Adds a live ESP preview card to a section: a slowly turning copy of your character with the
+	--- current ESP settings drawn on it. Drag its title bar to pull it out of the menu as a floating
+	--- window; drop it back on its slot (or press "dock") to return it.
 	function Lib:CreateESPPreview(section, opts)
 		opts = opts or {}
-		local image = section:AddImage({ Viewport = true, Height = opts.Height or 230, IgnoreConfig = true })
-		local self = { Element = image, Maid = U.Maid.new() }
-		local overlay = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ClipsDescendants = true, ZIndex = 2, Parent = image.Root })
+		local height = opts.Height or 260
+		local element = Lib.Element.new(Lib.Element.Extend("EspPreview"), section, nil, { Height = height, IgnoreConfig = true })
+		local dock = element.Root
+		local self = { Element = element, Maid = U.Maid.new(), Detached = false }
+
+		local placeholder = U.Text({ Text = "preview is popped out · click to dock", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Parent = dock }, "DimText", "TextButton")
+		local float = C("Frame", { BackgroundTransparency = 1, Visible = false, Size = UDim2.fromOffset(240, height), Parent = Lib.WidgetGui })
+		self.Maid:Give(float)
+
+		local card = C("Frame", { Size = UDim2.fromScale(1, 1), ClipsDescendants = true, Parent = dock })
+		self.Maid:Give(card)
+		Lib:Themed(card, { BackgroundColor3 = "Background" }); U.Stroke(card, "Outline"); U.Corner(card, 6)
+		local header = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), Parent = card })
+		U.Text({ Text = ":: esp preview", Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -72, 1, 0), Parent = header }, "Text")
+		local dockButton = U.Text({ Text = "pop out", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 56, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = header }, "DimText", "TextButton")
+		local line = C("Frame", { BackgroundColor3 = WHITE, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 1), Parent = card })
+		Lib:Themed(C("UIGradient", { Parent = line }), { Color = function(t) return ColorSequence.new(t.Accent, t.Background) end })
+
+		local stage = C("Frame", { BackgroundColor3 = WHITE, ClipsDescendants = true, Position = UDim2.fromOffset(0, 23), Size = UDim2.new(1, 0, 1, -23), Parent = card })
+		Lib:Themed(C("UIGradient", { Rotation = 90, Parent = stage }), { Color = function(t) return ColorSequence.new(t.Main, t.Background) end })
+		local halos = {}
+		for i, scale in ipairs({ 0.95, 0.7, 0.45 }) do
+			local halo = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(scale, scale), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 0.94, Parent = stage })
+			C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = halo })
+			halos[i] = halo
+		end
+		local viewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Ambient = Color3.fromRGB(190, 190, 190), LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = stage })
+		local camera = C("Camera", { Parent = viewport }); viewport.CurrentCamera = camera
+		local world = C("WorldModel", { Parent = viewport })
+		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = stage })
 		local parts = buildParts(overlay)
-		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2, Parent = overlay }, "DimText")
-		local modelSize, lastChams, lastChamsColor = nil, nil, nil
+		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = overlay }, "DimText")
+
+		local model, center, front, distance, modelSize
+		local angle, rotating, clock = 0, false, 0
+		local lastChams, lastChamsColor = nil, nil
 
 		local function draw()
 			if self.Destroyed then return end
 			local s = ESP.Settings
-			empty.Visible = image.Model == nil
-			if not image.Model or not modelSize then hideParts(parts); return end
-			local area = image.Display.AbsoluteSize
-			local h = math.floor(area.Y * 0.74)
-			local w = math.floor(math.min(area.X - 40, h * math.clamp(modelSize.X / modelSize.Y, 0.45, 0.85)))
-			local x, y = math.floor((area.X - w) / 2), math.floor((area.Y - h) / 2)
-			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", 0.75, 25)
-			parts.Tracer.Visible = s.Tracer
-			if s.Tracer then
-				local length = math.max(0, area.Y - (y + h))
-				parts.Tracer.BackgroundColor3 = s.BoxColor
-				parts.Tracer.Position = UDim2.fromOffset(area.X / 2, y + h + length / 2)
-				parts.Tracer.Size = UDim2.fromOffset(length, 1); parts.Tracer.Rotation = 90
-			end
+			empty.Visible = model == nil
+			for _, halo in ipairs(halos) do halo.Visible = s.Glow == true and model ~= nil; halo.BackgroundColor3 = s.Gradient and s.BoxColor:Lerp(s.BoxColor2 or s.BoxColor, 0.5) or s.BoxColor end
+			if not model or not modelSize then hideParts(parts); return end
+			local area = overlay.AbsoluteSize
+			local h = math.floor(area.Y * 0.72)
+			local w = math.floor(math.min(area.X - 48, h * math.clamp(modelSize.X / modelSize.Y, 0.5, 0.85)))
+			local x, y = math.floor((area.X - w) / 2), math.floor((area.Y - h) / 2) + 4
+			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
+			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25)
+			layoutTracer(parts, s, area.X / 2, area.Y, area.X / 2, y + h)
 		end
 
 		--- Takes a fresh copy of the character (or opts.Model) and redraws.
 		function self:Refresh()
 			if self.Destroyed then return self end
+			if model then model:Destroy(); model = nil end
 			local source = opts.Model or (LocalPlayer and LocalPlayer.Character)
-			if typeof(source) == "Instance" then
-				pcall(function()
-					local was = source.Archivable
-					source.Archivable = true
-					image:Set(source, true)
-					source.Archivable = was
-				end)
-			end
-			local model = image.Model
-			if model then
-				pcall(function()
-					for _, d in ipairs(model:GetDescendants()) do
-						if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy() end
+			local s = ESP.Settings
+			pcall(function()
+				if typeof(source) ~= "Instance" then return end
+				local was = source.Archivable
+				source.Archivable = true
+				local clone = source:Clone()
+				source.Archivable = was
+				if not clone then return end
+				for _, d in ipairs(clone:GetDescendants()) do
+					if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy()
+					elseif s.Chams then
+						if d:IsA("BasePart") then
+							d.Color = s.ChamsColor; d.Material = Enum.Material.Neon
+							if d:IsA("MeshPart") then d.TextureID = "" end
+						elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") then d:Destroy()
+						elseif d:IsA("SpecialMesh") then d.TextureId = "" end
 					end
-					local s = ESP.Settings
-					if s.Chams then
-						for _, d in ipairs(model:GetDescendants()) do
-							if d:IsA("BasePart") then
-								d.Color = s.ChamsColor; d.Material = Enum.Material.Neon
-								if d:IsA("MeshPart") then d.TextureID = "" end
-							elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") then d:Destroy()
-							elseif d:IsA("SpecialMesh") then d.TextureId = "" end
-						end
-					end
-					local cf, size = model:GetBoundingBox()
-					modelSize = size
-					local root = model:FindFirstChild("HumanoidRootPart")
-					local look = root and root.CFrame.LookVector or cf.LookVector
-					local distance = (size.Y / 2) / math.tan(math.rad(image.Camera.FieldOfView / 2)) * 1.35 + size.Z / 2
-					image.Camera.CFrame = CFrame.lookAt(cf.Position + look * distance, cf.Position)
-				end)
-			end
-			lastChams, lastChamsColor = ESP.Settings.Chams, ESP.Settings.ChamsColor
+				end
+				clone.Parent = world
+				local cf, size
+				if clone:IsA("Model") then cf, size = clone:GetBoundingBox() else cf, size = clone.CFrame, clone.Size end
+				local root = clone:IsA("Model") and clone:FindFirstChild("HumanoidRootPart")
+				local look = root and root.CFrame.LookVector or cf.LookVector
+				look = Vector3.new(look.X, 0, look.Z)
+				front = look.Magnitude > 0.01 and look.Unit or Vector3.new(0, 0, -1)
+				center, modelSize = cf.Position, size
+				distance = (size.Y / 2) / math.tan(math.rad(camera.FieldOfView / 2)) * 1.4 + math.max(size.X, size.Z) / 2
+				model = clone
+			end)
+			lastChams, lastChamsColor = s.Chams, s.ChamsColor
 			draw()
+			return self
+		end
+
+		--- Pulls the preview out of the menu into a floating window. `position` is optional (Vector2, pixels).
+		function self:Detach(position)
+			if self.Destroyed or self.Detached then return self end
+			local at, size = position or card.AbsolutePosition, card.AbsoluteSize
+			self.Detached = true
+			float.Size = UDim2.fromOffset(math.max(180, size.X), math.max(160, size.Y))
+			float.Position = UDim2.fromOffset(at.X, at.Y); float.Visible = true
+			card.Parent = float
+			dock.Size = UDim2.new(1, 0, 0, 22); placeholder.Visible = true; dockButton.Text = "dock"
+			return self
+		end
+		--- Puts the preview back into its section.
+		function self:Dock()
+			if self.Destroyed or not self.Detached then return self end
+			self.Detached = false
+			card.Parent = dock; float.Visible = false
+			dock.Size = UDim2.new(1, 0, 0, height); placeholder.Visible = false; dockButton.Text = "pop out"
 			return self
 		end
 		function self:Destroy()
 			if self.Destroyed then return end
 			self.Destroyed = true; self.Maid:Clean()
-			pcall(function() image:Destroy() end)
+			pcall(function() element:Destroy() end)
 		end
 
+		-- Title bar: drag to pull out, drag to move, drop on the empty slot to dock again.
+		self.Maid:Give(header.InputBegan:Connect(function(input)
+			if not U.IsClick(input) then return end
+			local start = Vector2.new(input.Position.X, input.Position.Y)
+			local origin = self.Detached and float.AbsolutePosition or nil
+			Lib.Input.BeginDrag(input, function(move)
+				if self.Destroyed then return end
+				local delta = Vector2.new(move.Position.X, move.Position.Y) - start
+				if not self.Detached then
+					if delta.Magnitude < 10 then return end
+					origin = card.AbsolutePosition
+					self:Detach(origin)
+				end
+				local screen, size = U.ScreenSize(), float.AbsoluteSize
+				float.Position = UDim2.fromOffset(
+					math.floor(math.clamp(origin.X + delta.X, 0, math.max(0, screen.X - size.X))),
+					math.floor(math.clamp(origin.Y + delta.Y, 0, math.max(0, screen.Y - size.Y))))
+			end, function()
+				if self.Detached and not self.Destroyed and isShown(dock) and U.IsInside(dock, U.MousePos()) then self:Dock() end
+			end, "drag")
+		end))
+		self.Maid:Give(dockButton.Activated:Connect(function()
+			if self.Detached then self:Dock() else
+				local at = card.AbsolutePosition
+				self:Detach(Vector2.new(at.X + card.AbsoluteSize.X + 24, at.Y))
+			end
+		end))
+		self.Maid:Give(placeholder.Activated:Connect(function() self:Dock() end))
+		-- Drag on the character to turn it yourself.
+		self.Maid:Give(overlay.InputBegan:Connect(function(input)
+			if not U.IsClick(input) then return end
+			local startX, startAngle = input.Position.X, angle
+			rotating = true
+			Lib.Input.BeginDrag(input, function(move) angle = startAngle - (move.Position.X - startX) * 0.012 end, function() rotating = false end, "drag")
+		end))
+		self.Maid:Give(RunService.RenderStepped:Connect(function(dt)
+			if self.Destroyed or not model or not center then return end
+			if not self.Detached and not isShown(dock) then return end
+			clock += dt
+			if not rotating and opts.Spin ~= false then angle += dt * 0.45 end
+			local direction = CFrame.Angles(0, angle, 0):VectorToWorldSpace(front)
+			camera.CFrame = CFrame.lookAt(center + direction * distance + Vector3.new(0, modelSize.Y * 0.06, 0), center)
+			draw()
+		end))
 		self.Maid:Give(ESP.Changed:Connect(function(s)
 			if s.Chams ~= lastChams or (s.Chams and s.ChamsColor ~= lastChamsColor) then self:Refresh() else draw() end
 		end))
-		self.Maid:Give(image.Display:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw))
 		if LocalPlayer and not opts.Model then
 			self.Maid:Give(LocalPlayer.CharacterAdded:Connect(function()
 				task.delay(1.5, function() self:Refresh() end)
 			end))
 		end
-		self.Maid:Give(image.Root.Destroying:Connect(function() self.Destroyed = true; self.Maid:Clean() end))
+		self.Maid:Give(dock.Destroying:Connect(function() self.Destroyed = true; self.Maid:Clean() end))
 		Lib.Maid:Give(self)
 		task.defer(function() self:Refresh() end)
 		return self

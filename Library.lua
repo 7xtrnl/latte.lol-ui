@@ -3597,6 +3597,129 @@ end
 end
 return (function()
 
+__factories["Windows/Intro"] = function()
+
+--[[ latte.lol · Intro
+	Boot splash in the library's visual language: sharp corners, 1px Border/Outline
+	double stroke, Accent top line, Code font, pixel-art mark. Fully theme-driven.
+	Lib:PlayIntro({ Title, Subtitle, Steps = { "..." }, Duration, Blur, Yield = true }) ]]
+return function(Lib)
+ local Create, Text, Stroke = Lib.Utility.Create, Lib.Utility.Text, Lib.Utility.Stroke
+ local Lighting = game:GetService("Lighting")
+ local TweenService = game:GetService("TweenService")
+ local function tw(inst, props, t, style, dir)
+  local tween = TweenService:Create(inst, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
+  tween:Play(); return tween
+ end
+ -- 10x10 latte cup (b = border, o = outline, a = accent foam, t = text steam, c = cup body)
+ local cupArt = {
+  "  t  t    ",
+  "   t  t   ",
+  "  t  t    ",
+  "bbbbbbbb  ",
+  "baaaaaabbb",
+  "bccccccb b",
+  "bccccccb b",
+  "bccccccbbb",
+  " bccccb   ",
+  "  bbbb    ",
+ }
+
+ --- Plays the boot splash. Yields until finished unless opts.Yield == false. Returns a handle with :Skip().
+ function Lib:PlayIntro(opts)
+  opts = opts or {}
+  local steps = opts.Steps or { "loading modules", "applying theme", "reading configs", "ready" }
+  local duration = math.max(0.4, tonumber(opts.Duration) or 2.2)
+  local W, H = 284, 96
+  local maid = Lib.Utility.Maid.new()
+  local done, skipped = false, false
+
+  local overlay = maid:Give(Create("Frame", {
+   Name = "Intro", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 900, Parent = Lib.TooltipGui,
+  }))
+  Lib:Themed(overlay, { BackgroundColor3 = "Background" })
+
+  local blur
+  if opts.Blur ~= false then
+   blur = maid:Give(Create("BlurEffect", { Size = 0, Parent = Lighting }))
+   tw(blur, { Size = 14 }, 0.5)
+  end
+  tw(overlay, { BackgroundTransparency = 0.45 }, 0.5)
+
+  -- outer box (Border stroke) -> inner body (Outline stroke), same as windows
+  local root = Create("CanvasGroup", {
+   AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 8),
+   Size = UDim2.fromOffset(W, H), GroupTransparency = 1, ZIndex = 901, Parent = overlay,
+  })
+  Lib:Themed(root, { BackgroundColor3 = "Background" })
+  Stroke(root, "Border")
+  local inner = Create("Frame", { Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), BackgroundTransparency = 1, ZIndex = 902, Parent = root })
+  Stroke(inner, "Outline")
+  local accent = Create("Frame", { Size = UDim2.new(0, 0, 0, 1), Position = UDim2.fromOffset(1, 1), ZIndex = 905, Parent = root })
+  Lib:Themed(accent, { BackgroundColor3 = "Accent" })
+
+  local cup = Lib.Utility.PixelArt(cupArt, { b = "Border", a = "Accent", t = "DimText", c = "Text" }, 3, inner, 903)
+  cup.Position = UDim2.fromOffset(14, 14)
+
+  local title = Text({ Text = "", Position = UDim2.fromOffset(60, 14), Size = UDim2.new(1, -74, 0, 16), TextSize = 15, ZIndex = 903, Parent = inner }, "Text")
+  local sub = Text({ Text = opts.Subtitle or ("v" .. tostring(Lib.Version)), Position = UDim2.fromOffset(60, 31), Size = UDim2.new(1, -74, 0, 14), TextTransparency = 1, ZIndex = 903, Parent = inner }, "DimText")
+  local status = Text({ Text = "", Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -80, 0, 14), ZIndex = 903, Parent = inner }, "DimText")
+  local pct = Text({ Text = "0%", Position = UDim2.new(1, -60, 0, 52), Size = UDim2.fromOffset(46, 14), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 903, Parent = inner }, "Accent")
+
+  local bar = Create("Frame", { Position = UDim2.new(0, 14, 1, -20), Size = UDim2.new(1, -28, 0, 6), ZIndex = 903, Parent = inner })
+  Lib:Themed(bar, { BackgroundColor3 = "Element" }); Stroke(bar, "Border")
+  local fill = Create("Frame", { Size = UDim2.fromScale(0, 1), ZIndex = 904, Parent = bar })
+  Lib:Themed(fill, { BackgroundColor3 = "Accent" })
+
+  local handle = {}
+  function handle:Skip() skipped = true end
+  function handle:IsDone() return done end
+
+  local function run()
+   tw(root, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.5) }, 0.45)
+   tw(accent, { Size = UDim2.new(1, -2, 0, 1) }, 0.6, Enum.EasingStyle.Quart)
+   task.wait(0.15)
+   -- typewriter title with accent block caret
+   local name = tostring(opts.Title or "latte.lol")
+   for i = 1, #name do
+    if skipped then break end
+    title.Text = name:sub(1, i) .. "_"; task.wait(0.035)
+   end
+   title.Text = name
+   tw(sub, { TextTransparency = 0 }, 0.3)
+   -- steps
+   local per = duration / #steps
+   for i, s in ipairs(steps) do
+    if skipped then break end
+    status.Text = "> " .. s
+    local p = i / #steps
+    tw(fill, { Size = UDim2.fromScale(p, 1) }, per * 0.9, Enum.EasingStyle.Quad)
+    local t0, from = os.clock(), (i - 1) / #steps
+    while os.clock() - t0 < per and not skipped do
+     local a = math.clamp((os.clock() - t0) / (per * 0.9), 0, 1)
+     pct.Text = string.format("%d%%", math.floor((from + (p - from) * a) * 100))
+     task.wait()
+    end
+   end
+   fill.Size = UDim2.fromScale(1, 1); pct.Text = "100%"; status.Text = "> " .. steps[#steps]
+   task.wait(skipped and 0 or 0.25)
+   -- out
+   tw(root, { GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, -8) }, 0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+   tw(overlay, { BackgroundTransparency = 1 }, 0.4)
+   if blur then tw(blur, { Size = 0 }, 0.4) end
+   task.wait(0.42)
+   maid:Clean(); done = true
+   if opts.Callback then pcall(opts.Callback) end
+  end
+
+  Lib.Maid:Give(function() maid:Clean() end)
+  if opts.Yield == false then task.spawn(run) else run() end
+  return handle
+ end
+ return true
+end
+
+end
 -- latte.lol entry point. Factories are evaluated in explicit dependency order.
 -- In Studio put this directory in a ModuleScript named latte, with child ModuleScripts/folders.
 local factories = {
@@ -3605,7 +3728,7 @@ local factories = {
  "Components/Dropdown", "Components/Textbox", "Components/Label", "Components/Keybind",
  "Components/ColorPicker", "Components/List", "Components/Image", "Components/Progress",
  "Windows/Section", "Windows/Tab", "Windows/Window", "Windows/Widgets", "Windows/Console",
- "Windows/Watermark", "Windows/KeybindList", "Windows/Notifications", "Windows/Playerlist", "Windows/Presets",
+ "Windows/Watermark", "Windows/KeybindList", "Windows/Notifications", "Windows/Playerlist", "Windows/Presets", "Windows/Intro",
 }
 local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()

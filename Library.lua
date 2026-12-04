@@ -126,6 +126,19 @@ return function(Lib)
 		return l
 	end
 
+	--- UICorner helper bound to Lib.Theme.CornerRadius (0 = sharp pixel corners).
+	function Utility.Corner(parent, maxRadius)
+		local c = Create("UICorner", { CornerRadius = UDim.new(0, 0), Parent = parent })
+		Lib:Themed(c, {
+			CornerRadius = function(t)
+				local r = math.max(0, tonumber(t.CornerRadius) or 0)
+				if maxRadius then r = math.min(r, maxRadius) end
+				return UDim.new(0, r)
+			end,
+		})
+		return c
+	end
+
 	--- Renders a pixel-art matrix (array of strings) with a palette into a Frame.
 		function Utility.PixelArt(rows, palette, pixel, parent, zIndex)
 		pixel = pixel or 2
@@ -324,6 +337,21 @@ return function(Lib)
 		Font = Enum.Font.Code,
 		FontFace = Font.fromEnum(Enum.Font.Code),
 		TextSize = 13,
+		-- Design & background customization tokens
+		WindowTransparency = 0,
+		SectionTransparency = 0,
+		CornerRadius = 0,
+		UiScale = 1,
+		BackgroundPattern = "None",             -- "None" | "Dots" | "Grid" | "Scanlines" | "Checkers"
+		BackgroundPatternTransparency = 0.9,
+		BackgroundImage = "",                   -- "rbxassetid://..." or custom asset path
+		BackgroundImageTransparency = 0.82,
+		BackgroundImageScale = "Crop",          -- "Crop" | "Tile" | "Stretch" | "Fit"
+		BackgroundTileSize = 128,
+		RainbowAccent = false,
+		RainbowSpeed = 0.25,
+		CustomCursor = true,
+		CursorScale = 2,
 	}
 
 	Theme.Presets = {
@@ -334,7 +362,28 @@ return function(Lib)
 		Green = { Accent = Color3.fromRGB(110, 200, 120), Background = Color3.fromRGB(12, 14, 12), Main = Color3.fromRGB(17, 19, 17), SectionBackground = Color3.fromRGB(21, 24, 21) },
 		Red = { Accent = Color3.fromRGB(220, 80, 80), Background = Color3.fromRGB(15, 12, 12), Main = Color3.fromRGB(20, 17, 17), SectionBackground = Color3.fromRGB(25, 21, 21) },
 		Mocha = { Accent = Color3.fromRGB(150, 105, 75), Background = Color3.fromRGB(18, 14, 12), Main = Color3.fromRGB(24, 19, 16), SectionBackground = Color3.fromRGB(30, 24, 20), Outline = Color3.fromRGB(52, 42, 36) },
+		Matcha = { Accent = Color3.fromRGB(142, 196, 126), Background = Color3.fromRGB(14, 17, 14), Main = Color3.fromRGB(19, 23, 19), SectionBackground = Color3.fromRGB(24, 29, 24), Element = Color3.fromRGB(31, 37, 31), ElementHover = Color3.fromRGB(39, 46, 39), Outline = Color3.fromRGB(48, 58, 48) },
+		Espresso = { Accent = Color3.fromRGB(218, 165, 92), Background = Color3.fromRGB(10, 9, 8), Main = Color3.fromRGB(15, 13, 12), SectionBackground = Color3.fromRGB(20, 17, 15), Element = Color3.fromRGB(27, 23, 20), ElementHover = Color3.fromRGB(35, 30, 26), Outline = Color3.fromRGB(46, 39, 34) },
+		["Strawberry Milk"] = { Accent = Color3.fromRGB(242, 148, 176), Background = Color3.fromRGB(20, 15, 17), Main = Color3.fromRGB(26, 20, 22), SectionBackground = Color3.fromRGB(33, 25, 28), Element = Color3.fromRGB(42, 32, 36), ElementHover = Color3.fromRGB(52, 40, 45), Outline = Color3.fromRGB(64, 48, 54), Text = Color3.fromRGB(242, 228, 232), DimText = Color3.fromRGB(152, 126, 134) },
+		Sakura = { Accent = Color3.fromRGB(244, 164, 194), Background = Color3.fromRGB(16, 13, 18), Main = Color3.fromRGB(22, 18, 25), SectionBackground = Color3.fromRGB(28, 23, 32), Element = Color3.fromRGB(36, 30, 41), ElementHover = Color3.fromRGB(46, 38, 52), Outline = Color3.fromRGB(58, 46, 66) },
+		["Tokyo Night"] = { Accent = Color3.fromRGB(122, 162, 247), Background = Color3.fromRGB(16, 17, 26), Main = Color3.fromRGB(22, 24, 36), SectionBackground = Color3.fromRGB(28, 30, 45), Element = Color3.fromRGB(36, 39, 58), ElementHover = Color3.fromRGB(45, 49, 72), Outline = Color3.fromRGB(54, 60, 88), Text = Color3.fromRGB(198, 208, 245), DimText = Color3.fromRGB(115, 122, 162) },
+		Dracula = { Accent = Color3.fromRGB(189, 147, 249), Background = Color3.fromRGB(20, 21, 29), Main = Color3.fromRGB(26, 28, 38), SectionBackground = Color3.fromRGB(33, 35, 48), Element = Color3.fromRGB(42, 45, 62), ElementHover = Color3.fromRGB(52, 56, 76), Outline = Color3.fromRGB(68, 71, 96), Text = Color3.fromRGB(244, 244, 240), DimText = Color3.fromRGB(128, 134, 168) },
+		Nord = { Accent = Color3.fromRGB(136, 192, 208), Background = Color3.fromRGB(20, 24, 32), Main = Color3.fromRGB(26, 31, 41), SectionBackground = Color3.fromRGB(33, 39, 51), Element = Color3.fromRGB(42, 49, 64), ElementHover = Color3.fromRGB(52, 60, 78), Outline = Color3.fromRGB(67, 76, 94), Text = Color3.fromRGB(229, 233, 240), DimText = Color3.fromRGB(136, 146, 166) },
+		Catppuccin = { Accent = Color3.fromRGB(203, 166, 247), Background = Color3.fromRGB(17, 17, 27), Main = Color3.fromRGB(24, 24, 37), SectionBackground = Color3.fromRGB(30, 30, 46), Element = Color3.fromRGB(40, 40, 60), ElementHover = Color3.fromRGB(49, 50, 74), Outline = Color3.fromRGB(69, 71, 90), Text = Color3.fromRGB(205, 214, 244), DimText = Color3.fromRGB(147, 153, 178) },
+		Gruvbox = { Accent = Color3.fromRGB(250, 189, 47), Background = Color3.fromRGB(20, 20, 19), Main = Color3.fromRGB(29, 32, 33), SectionBackground = Color3.fromRGB(38, 37, 35), Element = Color3.fromRGB(50, 48, 47), ElementHover = Color3.fromRGB(60, 56, 54), Outline = Color3.fromRGB(80, 73, 69), Text = Color3.fromRGB(235, 219, 178), DimText = Color3.fromRGB(168, 153, 132) },
+		Cyberpunk = { Accent = Color3.fromRGB(252, 222, 66), Background = Color3.fromRGB(13, 11, 20), Main = Color3.fromRGB(19, 16, 30), SectionBackground = Color3.fromRGB(25, 21, 40), Element = Color3.fromRGB(34, 28, 54), ElementHover = Color3.fromRGB(44, 36, 68), Outline = Color3.fromRGB(68, 44, 96), Risky = Color3.fromRGB(255, 64, 129) },
+		Crimson = { Accent = Color3.fromRGB(232, 58, 78), Background = Color3.fromRGB(14, 10, 12), Main = Color3.fromRGB(20, 14, 16), SectionBackground = Color3.fromRGB(26, 18, 21), Element = Color3.fromRGB(35, 24, 28), ElementHover = Color3.fromRGB(45, 31, 36), Outline = Color3.fromRGB(62, 36, 44) },
+		Ocean = { Accent = Color3.fromRGB(64, 208, 196), Background = Color3.fromRGB(10, 16, 20), Main = Color3.fromRGB(14, 22, 28), SectionBackground = Color3.fromRGB(18, 29, 36), Element = Color3.fromRGB(24, 38, 48), ElementHover = Color3.fromRGB(31, 49, 62), Outline = Color3.fromRGB(40, 64, 78) },
+		Monochrome = { Accent = Color3.fromRGB(230, 230, 230), Background = Color3.fromRGB(12, 12, 12), Main = Color3.fromRGB(18, 18, 18), SectionBackground = Color3.fromRGB(24, 24, 24), Element = Color3.fromRGB(32, 32, 32), ElementHover = Color3.fromRGB(42, 42, 42), Outline = Color3.fromRGB(54, 54, 54), Text = Color3.fromRGB(235, 235, 235), DimText = Color3.fromRGB(130, 130, 130) },
+		["Cream Light"] = { Accent = Color3.fromRGB(172, 112, 62), Background = Color3.fromRGB(244, 238, 229), Main = Color3.fromRGB(236, 229, 218), SectionBackground = Color3.fromRGB(248, 243, 236), Element = Color3.fromRGB(226, 218, 206), ElementHover = Color3.fromRGB(214, 204, 190), Outline = Color3.fromRGB(196, 184, 168), Border = Color3.fromRGB(148, 134, 118), Text = Color3.fromRGB(44, 36, 30), DimText = Color3.fromRGB(118, 104, 92) },
 	}
+
+	--- Registers a custom named theme preset at runtime.
+	function Lib:RegisterTheme(name, tokens)
+		assert(type(name) == "string" and type(tokens) == "table", "RegisterTheme(name, tokens) expects string and table")
+		Theme.Presets[name] = tokens
+		return Theme.Presets[name]
+	end
 
 	Theme.Current = table.clone(Theme.Defaults)
 	-- Lib.Theme is the live token table; everything reads from it.
@@ -388,7 +437,27 @@ return function(Lib)
 		if type(tokens) == "string" then
 			local preset = Theme.Presets[tokens]
 			assert(preset, "unknown theme preset: " .. tokens)
+			-- Preserve user's layout/background design settings when switching colour presets
+			local keep = {
+				WindowTransparency = Lib.Theme.WindowTransparency,
+				SectionTransparency = Lib.Theme.SectionTransparency,
+				CornerRadius = Lib.Theme.CornerRadius,
+				UiScale = Lib.Theme.UiScale,
+				BackgroundPattern = Lib.Theme.BackgroundPattern,
+				BackgroundPatternTransparency = Lib.Theme.BackgroundPatternTransparency,
+				BackgroundImage = Lib.Theme.BackgroundImage,
+				BackgroundImageTransparency = Lib.Theme.BackgroundImageTransparency,
+				BackgroundImageScale = Lib.Theme.BackgroundImageScale,
+				BackgroundTileSize = Lib.Theme.BackgroundTileSize,
+				RainbowAccent = Lib.Theme.RainbowAccent,
+				RainbowSpeed = Lib.Theme.RainbowSpeed,
+				CustomCursor = Lib.Theme.CustomCursor,
+				CursorScale = Lib.Theme.CursorScale,
+				Font = Lib.Theme.Font,
+				FontFace = Lib.Theme.FontFace,
+			}
 			for k, v in pairs(Theme.Defaults) do Lib.Theme[k] = v end
+			for k, v in pairs(keep) do Lib.Theme[k] = v end
 			Lib.ThemeName = tokens
 			tokens = preset
 		end
@@ -410,6 +479,7 @@ return function(Lib)
 		for k, v in pairs(Lib.Theme) do
 			if typeof(v) == "Color3" then out[k] = Lib.Utility.ToHex(v)
 			elseif typeof(v) == "EnumItem" then out[k] = v.Name
+			elseif typeof(v) == "Font" then -- omit Font userdata for JSON safety
 			else out[k] = v end
 		end
 		return out
@@ -2828,7 +2898,7 @@ return function(Lib)
  local Section = setmetatable({}, { __index = Container }); Section.__index = Section
  local function frame(parent, title, order)
   local root = C("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order, Parent = parent })
-  Lib:Themed(root, { BackgroundColor3 = "SectionBackground" }); U.Stroke(root, "Outline")
+  Lib:Themed(root, { BackgroundColor3 = "SectionBackground", BackgroundTransparency = "SectionTransparency" }); U.Stroke(root, "Outline"); U.Corner(root, 8)
   local bar = C("Frame", { Size = UDim2.new(1, 0, 0, 1), Parent = root }); Lib:Themed(bar, { BackgroundColor3 = "Accent" })
 	  local head = U.Text({ Text = title, Size = UDim2.new(1, -20, 0, 25), Position = UDim2.fromOffset(10, 1), TextSize = 13, Parent = root })
 	  local divider = C("Frame", { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 1), Parent = root }); Lib:Themed(divider, { BackgroundColor3 = "Outline" })
@@ -3049,7 +3119,7 @@ return function(Lib)
   local w = math.min(size.X.Offset > 0 and size.X.Offset or 580, screen.X - 12); local h = math.min(size.Y.Offset > 0 and size.Y.Offset or 440, screen.Y - 12)
   self.FullSize = UDim2.fromOffset(math.max(200, w), math.max(180, h))
   self.Root = C("Frame", { Name = U.RandomName(), Active = true, ClipsDescendants = true, Visible = self.Visible, Size = self.FullSize, Position = UDim2.fromOffset(math.max(6, (screen.X - w) / 2), math.max(6, (screen.Y - h) / 2)), Parent = Lib.ScreenGui })
-  self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background" }); U.Stroke(self.Root, "Border"); U.Stroke(self.Root, "Outline")
+  self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background", BackgroundTransparency = "WindowTransparency" }); U.Stroke(self.Root, "Border"); U.Stroke(self.Root, "Outline"); U.Corner(self.Root)
   self.TitleBar = C("Frame", { Active = true, Size = UDim2.new(1, 0, 0, 32), Parent = self.Root }); Lib:Themed(self.TitleBar, { BackgroundColor3 = "Main" })
 	  local titleLine = C("Frame", { Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1), Parent = self.TitleBar }); Lib:Themed(titleLine, { BackgroundColor3 = "Outline" })
   if opts.Icon ~= false then
@@ -3066,7 +3136,73 @@ return function(Lib)
 	  self.TabBar = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 32), Size = vertical and UDim2.new(0, 110, 1, -54) or UDim2.new(1, 0, 0, 28), Parent = self.Root })
   U.List(self.TabBar, 0, vertical and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal)
 	  local tabLine = C("Frame", { Position = vertical and UDim2.fromOffset(110, 32) or UDim2.fromOffset(0, 59), Size = vertical and UDim2.new(0, 1, 1, -54) or UDim2.new(1, 0, 0, 1), ZIndex = 2, Parent = self.Root }); Lib:Themed(tabLine, { BackgroundColor3 = "Outline" })
-	  self.PageHolder = C("Frame", { ClipsDescendants = true, BackgroundTransparency = 1, Position = vertical and UDim2.fromOffset(111, 32) or UDim2.fromOffset(0, 60), Size = vertical and UDim2.new(1, -111, 1, -54) or UDim2.new(1, 0, 1, -82), Parent = self.Root }); Lib:Themed(self.PageHolder, { BackgroundColor3 = "Main" }); self.PageHolder.BackgroundTransparency = 0
+  self.PageHolder = C("Frame", { ClipsDescendants = true, BackgroundTransparency = 0, Position = vertical and UDim2.fromOffset(111, 32) or UDim2.fromOffset(0, 60), Size = vertical and UDim2.new(1, -111, 1, -54) or UDim2.new(1, 0, 1, -82), Parent = self.Root }); Lib:Themed(self.PageHolder, { BackgroundColor3 = "Main", BackgroundTransparency = "WindowTransparency" })
+  -- Customizable page background layer (custom image + procedural pixel pattern)
+  self.BackgroundLayer = C("Frame", { Name = "BackgroundLayer", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = self.PageHolder })
+  self.BackgroundImage = C("ImageLabel", { Name = "BackgroundImage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = "", ImageTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = 0, Parent = self.BackgroundLayer })
+  self.PatternLayer = C("Frame", { Name = "PatternLayer", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = self.BackgroundLayer })
+  local lastPattern, lastPatternW, lastPatternH, lastPatternTrans = nil, 0, 0, -1
+  local function applyBackground()
+   local t = Lib.Theme
+   local img = tostring(t.BackgroundImage or "")
+   self.BackgroundImage.Image = img
+   self.BackgroundImage.Visible = img ~= ""
+   self.BackgroundImage.ImageTransparency = math.clamp(tonumber(t.BackgroundImageTransparency) or 0.82, 0, 1)
+   local st = t.BackgroundImageScale or "Crop"
+   self.BackgroundImage.ScaleType = Enum.ScaleType[st] or Enum.ScaleType.Crop
+   local ts = math.max(16, tonumber(t.BackgroundTileSize) or 128)
+   self.BackgroundImage.TileSize = UDim2.fromOffset(ts, ts)
+   local pat = t.BackgroundPattern or "None"
+   local patTrans = math.clamp(tonumber(t.BackgroundPatternTransparency) or 0.9, 0, 1)
+   local pw = math.max(200, math.floor(self.PageHolder.AbsoluteSize.X))
+   local ph = math.max(200, math.floor(self.PageHolder.AbsoluteSize.Y))
+   if pat ~= lastPattern or math.abs(pw - lastPatternW) > 32 or math.abs(ph - lastPatternH) > 32 then
+    lastPattern, lastPatternW, lastPatternH, lastPatternTrans = pat, pw, ph, patTrans
+    self.PatternLayer:ClearAllChildren()
+    if pat == "Scanlines" then
+     for y = 0, ph, 4 do
+      local line = C("Frame", { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1), BorderSizePixel = 0, BackgroundTransparency = patTrans, ZIndex = 0, Parent = self.PatternLayer })
+      Lib:Themed(line, { BackgroundColor3 = "Outline" })
+     end
+    elseif pat == "Grid" then
+     for x = 0, pw, 20 do
+      local line = C("Frame", { Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 1, 1, 0), BorderSizePixel = 0, BackgroundTransparency = patTrans, ZIndex = 0, Parent = self.PatternLayer })
+      Lib:Themed(line, { BackgroundColor3 = "Outline" })
+     end
+     for y = 0, ph, 20 do
+      local line = C("Frame", { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1), BorderSizePixel = 0, BackgroundTransparency = patTrans, ZIndex = 0, Parent = self.PatternLayer })
+      Lib:Themed(line, { BackgroundColor3 = "Outline" })
+     end
+    elseif pat == "Dots" then
+     for y = 8, ph, 18 do
+      for x = 8, pw, 18 do
+       local dot = C("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(2, 2), BorderSizePixel = 0, BackgroundTransparency = patTrans, ZIndex = 0, Parent = self.PatternLayer })
+       Lib:Themed(dot, { BackgroundColor3 = "Accent" })
+      end
+     end
+    elseif pat == "Checkers" then
+     local cell = 16
+     for y = 0, ph, cell do
+      local rowIdx = math.floor(y / cell)
+      for x = 0, pw, cell do
+       if (rowIdx + math.floor(x / cell)) % 2 == 0 then
+        local sq = C("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(cell, cell), BorderSizePixel = 0, BackgroundTransparency = patTrans, ZIndex = 0, Parent = self.PatternLayer })
+        Lib:Themed(sq, { BackgroundColor3 = "Outline" })
+       end
+      end
+     end
+    end
+   elseif patTrans ~= lastPatternTrans then
+    lastPatternTrans = patTrans
+    for _, child in ipairs(self.PatternLayer:GetChildren()) do
+     if child:IsA("Frame") then child.BackgroundTransparency = patTrans end
+    end
+   end
+  end
+  self._applyBackground = applyBackground
+  self.Maid:Give(Lib.ThemeModule.Changed:Connect(applyBackground))
+  self.Maid:Give(self.PageHolder:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyBackground))
+  applyBackground()
 	  local footerLine = C("Frame", { Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 1), Parent = self.Root }); Lib:Themed(footerLine, { BackgroundColor3 = "Outline" })
 	  self.Footer = U.Text({ Text = opts.Status or "latte.lol  /  " .. Lib.Version, Position = UDim2.new(0, 10, 1, -21), Size = UDim2.new(1, -30, 0, 21), TextSize = 11, Parent = self.Root }, "DimText")
 	  local grip = U.Text({ Text = "◢", TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(1, -18, 1, -19), Size = UDim2.fromOffset(16, 16), Parent = self.Root }, "DimText", "TextButton")
@@ -3104,6 +3240,21 @@ return function(Lib)
  end
  function Window:SetStatus(text) self.Footer.Text = tostring(text); return self end
  function Window:SetText(text) self.Title = tostring(text); self.TitleLabel.Text = self.Title; return self end
+ function Window:SetBackgroundImage(assetId, transparency, scale)
+  Lib:SetTheme({
+   BackgroundImage = tostring(assetId or ""),
+   BackgroundImageTransparency = transparency ~= nil and transparency or Lib.Theme.BackgroundImageTransparency,
+   BackgroundImageScale = scale or Lib.Theme.BackgroundImageScale,
+  })
+  return self
+ end
+ function Window:SetBackgroundPattern(pattern, transparency)
+  Lib:SetTheme({
+   BackgroundPattern = pattern or "None",
+   BackgroundPatternTransparency = transparency ~= nil and transparency or Lib.Theme.BackgroundPatternTransparency,
+  })
+  return self
+ end
  function Window:SetDisabled(v) self.Disabled = v == true; for _, t in ipairs(self.Tabs) do t:SetDisabled(v) end; return self end
  function Window:Set(v) return self:SetVisible(v) end
  function Window:Get() return self.Visible end
@@ -3401,13 +3552,26 @@ return function(Lib)
  function Lib:CreateThemeSection(tab, side)
   local section = tab:AddSection("Appearance", side or "Right")
   local names = {}; for name in pairs(Lib.ThemeModule.Presets) do table.insert(names, name) end; table.sort(names)
-  section:AddDropdown({ Text = "Theme", Values = names, Default = Lib.ThemeName, Callback = function(name) Lib:SetTheme(name) end })
+  section:AddDropdown({ Text = "Theme", Values = names, Default = Lib.ThemeName, Searchable = true, Callback = function(name) Lib:SetTheme(name) end })
   section:AddDropdown({ Text = "Font", Values = Lib.ThemeModule.CustomFontNames, Default = "Default (Code)", Searchable = true, Callback = function(name) Lib:SetCustomFont(name) end })
   local pickers = {}
-  for _, token in ipairs({ "Accent", "Outline", "Background" }) do
+  for _, token in ipairs({ "Accent", "Background", "Main", "SectionBackground", "Outline", "Text" }) do
    pickers[token] = section:AddColorPicker({ Text = token, Default = Lib.Theme[token], Callback = function(color) Lib:SetTheme({ [token] = color }) end })
   end
   section.Maid:Give(Lib.ThemeModule.Changed:Connect(function(theme) for token, picker in pairs(pickers) do picker:Set(theme[token], true) end end))
+  section:AddToggle({ Text = "Rainbow accent", Default = Lib.Theme.RainbowAccent, Callback = function(v) Lib:SetTheme({ RainbowAccent = v }) end })
+  section:AddSlider({ Text = "Rainbow speed", Min = 0.05, Max = 1, Default = Lib.Theme.RainbowSpeed, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ RainbowSpeed = v }) end })
+  section:AddDropdown({ Text = "Background pattern", Values = { "None", "Dots", "Grid", "Scanlines", "Checkers" }, Default = Lib.Theme.BackgroundPattern, Callback = function(v) Lib:SetTheme({ BackgroundPattern = v }) end })
+  section:AddSlider({ Text = "Pattern opacity", Min = 0, Max = 1, Default = 1 - Lib.Theme.BackgroundPatternTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ BackgroundPatternTransparency = 1 - v }) end })
+  section:AddInput({ Text = "Background image", Default = Lib.Theme.BackgroundImage, Placeholder = "rbxassetid://...", Finished = true, Callback = function(v) Lib:SetTheme({ BackgroundImage = v }) end })
+  section:AddDropdown({ Text = "Image scale", Values = { "Crop", "Tile", "Stretch", "Fit" }, Default = Lib.Theme.BackgroundImageScale, Callback = function(v) Lib:SetTheme({ BackgroundImageScale = v }) end })
+  section:AddSlider({ Text = "Image opacity", Min = 0, Max = 1, Default = 1 - Lib.Theme.BackgroundImageTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ BackgroundImageTransparency = 1 - v }) end })
+  section:AddSlider({ Text = "Window transparency", Min = 0, Max = 0.65, Default = Lib.Theme.WindowTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ WindowTransparency = v }) end })
+  section:AddSlider({ Text = "Section transparency", Min = 0, Max = 0.65, Default = Lib.Theme.SectionTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ SectionTransparency = v }) end })
+  section:AddSlider({ Text = "Corner radius", Min = 0, Max = 10, Default = Lib.Theme.CornerRadius, Rounding = 0, Increment = 1, Suffix = "px", Callback = function(v) Lib:SetTheme({ CornerRadius = v }) end })
+  section:AddSlider({ Text = "UI scale", Min = 0.75, Max = 1.5, Default = Lib.Theme.UiScale, Rounding = 2, Increment = 0.05, Suffix = "x", Callback = function(v) Lib:SetTheme({ UiScale = v }) end })
+  section:AddToggle({ Text = "Custom pixel cursor", Default = Lib.Theme.CustomCursor, Callback = function(v) Lib:SetTheme({ CustomCursor = v }); Lib:RefreshMouse() end })
+  section:AddSlider({ Text = "Cursor scale", Min = 1, Max = 3, Default = Lib.Theme.CursorScale, Rounding = 0, Increment = 1, Suffix = "x", Callback = function(v) Lib:SetTheme({ CursorScale = v }) end })
   local bind = section:AddKeybind({ Text = "Menu bind", Default = tab.Window.Keybind, NoUI = true, Mode = "Off", ChangedCallback = function(key) for _, window in ipairs(Lib.Windows) do window.Keybind = key end end })
   bind.SyncToggleState = false
   local function enums(enum) local names = {}; for _, item in ipairs(enum:GetEnumItems()) do table.insert(names, item.Name) end; return names end
@@ -3469,27 +3633,51 @@ local cursorArt = {
 }
 local cursor = Lib.Utility.PixelArt(cursorArt, { b = "Border", f = "Text", a = "Accent" }, 2, Lib.TooltipGui, 1000)
 cursor.Visible = false
+local cursorScale = Lib.Theme.CursorScale or 2
+local function rebuildCursor(scale)
+ scale = math.clamp(math.floor((tonumber(scale) or 2) + 0.5), 1, 3)
+ if scale == cursorScale then return end
+ cursorScale = scale
+ local vis = cursor.Visible
+ cursor:Destroy()
+ cursor = Lib.Utility.PixelArt(cursorArt, { b = "Border", f = "Text", a = "Accent" }, scale, Lib.TooltipGui, 1000)
+ cursor.Visible = vis
+end
+-- Global UI scale across ScreenGui & PopupGui
+local screenScale = Lib.Utility.Create("UIScale", { Scale = Lib.Theme.UiScale or 1, Parent = Lib.ScreenGui })
+local popupScale = Lib.Utility.Create("UIScale", { Scale = Lib.Theme.UiScale or 1, Parent = Lib.PopupGui })
+Lib:Themed(screenScale, { Scale = function(t) return math.clamp(tonumber(t.UiScale) or 1, 0.75, 1.5) end })
+Lib:Themed(popupScale, { Scale = function(t) return math.clamp(tonumber(t.UiScale) or 1, 0.75, 1.5) end })
+Lib.Maid:Give(Lib.ThemeModule.Changed:Connect(function(t)
+ rebuildCursor(t.CursorScale)
+end))
 local cursorPressed = false
+local rainbowHue = 0
 Lib.Maid:Give(UIS.InputBegan:Connect(function(input)
  if input.UserInputType == Enum.UserInputType.MouseButton1 then cursorPressed = true end
 end))
 Lib.Maid:Give(UIS.InputEnded:Connect(function(input)
  if input.UserInputType == Enum.UserInputType.MouseButton1 then cursorPressed = false end
 end))
-Lib.Maid:Give(RunService.RenderStepped:Connect(function()
+Lib.Maid:Give(RunService.RenderStepped:Connect(function(dt)
  if cursor.Visible then
   local pos = UIS:GetMouseLocation()
   local offset = cursorPressed and 1 or 0
   cursor.Position = UDim2.fromOffset(math.floor(pos.X) + offset, math.floor(pos.Y) + offset)
+ end
+ if Lib.Theme.RainbowAccent then
+  rainbowHue = (rainbowHue + (dt or 0.016) * (tonumber(Lib.Theme.RainbowSpeed) or 0.25)) % 1
+  Lib:SetTheme({ Accent = Color3.fromHSV(rainbowHue, 0.65, 0.95) })
  end
 end))
 --- Refreshes Roblox's modal mouse override and custom cursor without per-frame writes.
 function Lib:RefreshMouse()
  local open = false; for _, window in ipairs(self.Windows) do if window.Visible and not window.Destroyed then open = true; break end end
  local active = open and self.UnlockMouse
+ local useCustom = active and (self.Theme.CustomCursor ~= false)
  mouseCapture.Visible = active
- cursor.Visible = active
- if active then UIS.MouseBehavior = Enum.MouseBehavior.Default; UIS.MouseIconEnabled = false
+ cursor.Visible = useCustom
+ if active then UIS.MouseBehavior = Enum.MouseBehavior.Default; UIS.MouseIconEnabled = not useCustom
  else UIS.MouseBehavior = originalBehavior; UIS.MouseIconEnabled = originalIcon end
 end
 --- Returns a reusable context menu object.

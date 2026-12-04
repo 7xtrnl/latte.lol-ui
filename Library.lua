@@ -3676,17 +3676,29 @@ return function(Lib)
 		C("UIStroke", { Color = BLACK, Thickness = 1, Transparency = 0.35, LineJoinMode = Enum.LineJoinMode.Round, Parent = label })
 		return label
 	end
-	local function glowFrame(parent, thickness, transparency)
-		local frame = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
-		C("UICorner", { CornerRadius = UDim.new(0, 4), Parent = frame })
-		local stroke = C("UIStroke", { Color = WHITE, Thickness = thickness, Transparency = transparency, LineJoinMode = Enum.LineJoinMode.Round, Parent = frame })
-		return frame, C("UIGradient", { Rotation = 90, Parent = stroke })
+	local GLOW_ASSET = "rbxassetid://5028857084"
+	local GLOW_LAYERS = {
+		{ key = "Glow3", pad = 16, transparency = 0.92 },
+		{ key = "Glow2", pad = 10, transparency = 0.82 },
+		{ key = "Glow1", pad = 5, transparency = 0.68 },
+	}
+	local function glowFrame(parent, transparency)
+		local img = C("ImageLabel", {
+			BackgroundTransparency = 1, Image = GLOW_ASSET, ImageColor3 = WHITE, ImageTransparency = transparency,
+			ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(24, 24, 276, 276),
+			Visible = false, Parent = parent,
+		})
+		return img, C("UIGradient", { Rotation = 90, Parent = img })
 	end
 	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
 	local function buildParts(parent)
-		local o = { Version = -1 }
-		o.Glow2, o.Glow2Gradient = glowFrame(parent, 9, 0.93)
-		o.Glow1, o.Glow1Gradient = glowFrame(parent, 4, 0.8)
+		local o = { Version = -1, Glows = {} }
+		for _, layer in ipairs(GLOW_LAYERS) do
+			local img, grad = glowFrame(parent, layer.transparency)
+			o[layer.key] = img
+			o[layer.key .. "Gradient"] = grad
+			table.insert(o.Glows, { img = img, grad = grad, pad = layer.pad })
+		end
 		o.Box = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Visible = false, Parent = parent })
 		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = o.Box })
 		o.FillGradient = C("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.97, 0.8), Parent = o.Box })
@@ -3712,8 +3724,8 @@ return function(Lib)
 		local first = s.BoxColor
 		local second = s.Gradient and (s.BoxColor2 or first) or first
 		local colors = ColorSequence.new(first, second)
-		o.BoxGradient.Color = colors; o.FillGradient.Color = colors
-		o.Glow1Gradient.Color = colors; o.Glow2Gradient.Color = colors; o.TracerGradient.Color = colors
+		o.BoxGradient.Color = colors; o.FillGradient.Color = colors; o.TracerGradient.Color = colors
+		for _, g in ipairs(o.Glows) do g.grad.Color = colors end
 		o.NameGradient.Color = s.Gradient and ColorSequence.new(WHITE:Lerp(first, 0.35), WHITE:Lerp(second, 0.75)) or ColorSequence.new(s.TextColor)
 		o.Box.BackgroundTransparency = s.Fill and 0 or 1
 		o.HealthGlow.Enabled = s.Glow == true
@@ -3723,11 +3735,16 @@ return function(Lib)
 	local function layoutParts(o, s, x, y, w, h, name, health, distance)
 		applyStyle(o, s)
 		local glow = s.Box and s.Glow == true
-		o.Box.Visible = s.Box; o.Glow1.Visible = glow; o.Glow2.Visible = glow
+		o.Box.Visible = s.Box
+		for _, g in ipairs(o.Glows) do g.img.Visible = glow end
 		if s.Box then
-			local position, size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
-			o.Box.Position = position; o.Box.Size = size
-			if glow then o.Glow1.Position = position; o.Glow1.Size = size; o.Glow2.Position = position; o.Glow2.Size = size end
+			o.Box.Position = UDim2.fromOffset(x, y); o.Box.Size = UDim2.fromOffset(w, h)
+			if glow then
+				for _, g in ipairs(o.Glows) do
+					g.img.Position = UDim2.fromOffset(x - g.pad, y - g.pad)
+					g.img.Size = UDim2.fromOffset(w + g.pad * 2, h + g.pad * 2)
+				end
+			end
 		end
 		o.HealthBack.Visible = s.HealthBar
 		if s.HealthBar then
@@ -3758,7 +3775,8 @@ return function(Lib)
 		o.Tracer.Rotation = math.deg(math.atan2(dy, dx))
 	end
 	local function hideParts(o)
-		o.Box.Visible = false; o.Glow1.Visible = false; o.Glow2.Visible = false; o.HealthBack.Visible = false
+		o.Box.Visible = false; o.HealthBack.Visible = false
+		for _, g in ipairs(o.Glows) do g.img.Visible = false end
 		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false
 	end
 

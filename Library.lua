@@ -4274,13 +4274,278 @@ return function(Lib)
 end
 
 end
+__factories["Components/Loader"] = function()
+
+--[[ latte.lol · Loader
+	Animated loading indicators in the library's pixel style.
+	Inline:  Section:AddLoader(flag?, { Text, Style = "Spinner" | "Dots" | "Bar" | "Pulse" | "Cup", Running = true })
+	         loader:Start() / :Stop() / :SetText(t) / :SetStyle(s) / :IsRunning()
+	Overlay: Lib:ShowLoader({ Title, Text, Style, Progress, Blur, Cancellable, OnCancel })
+	         handle:SetText(t) / :SetProgress(0..1 | nil) / :Done(text?, delay?) / :Close()
+	Helper:  Lib:WithLoader(text | opts, fn, ...) -> runs fn behind an overlay, returns its results. ]]
+return function(Lib)
+ local U, C, E, Container = Lib.Utility, Lib.Utility.Create, Lib.Element, Lib.Container
+ local RunService = game:GetService("RunService")
+ local TweenService = game:GetService("TweenService")
+ local Styles = { Spinner = true, Dots = true, Bar = true, Pulse = true, Cup = true }
+ Lib.LoaderStyles = { "Spinner", "Dots", "Bar", "Pulse", "Cup" }
+
+ ---------------------------------------------------------------- indicator
+ -- Builds an animated indicator inside `parent`. Returns { Root, Step(t), Destroy() }.
+ local function square(parent, size, token, z)
+  local f = C("Frame", { Size = UDim2.fromOffset(size, size), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = z or 1, Parent = parent })
+  Lib:Themed(f, { BackgroundColor3 = token or "Accent" }); return f
+ end
+ local function buildIndicator(style, parent, scale, z)
+  scale = scale or 1; z = z or 1
+  local ind = { Style = style }
+  if style == "Bar" then
+   local w, h = math.floor(56 * scale), math.max(3, math.floor(4 * scale))
+   ind.Root = C("Frame", { Size = UDim2.fromOffset(w, h), ClipsDescendants = true, ZIndex = z, Parent = parent })
+   Lib:Themed(ind.Root, { BackgroundColor3 = "Element" }); U.Stroke(ind.Root, "Border")
+   local fill = C("Frame", { Size = UDim2.new(0.35, 0, 1, 0), ZIndex = z + 1, Parent = ind.Root }); Lib:Themed(fill, { BackgroundColor3 = "Accent" })
+   function ind.Step(t)
+    local p = (t * 0.9) % 1
+    local eased = p < 0.5 and 2 * p * p or 1 - ((-2 * p + 2) ^ 2) / 2
+    fill.Position = UDim2.fromScale(-0.35 + eased * 1.35, 0)
+   end
+  elseif style == "Dots" then
+   local s = math.floor(4 * scale); local gap = math.floor(4 * scale)
+   ind.Root = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(s * 3 + gap * 2, s * 3), ZIndex = z, Parent = parent })
+   local dots = {}
+   for i = 1, 3 do dots[i] = square(ind.Root, s, "Accent", z + 1) end
+   function ind.Step(t)
+    for i, d in ipairs(dots) do
+     local phase = (t * 2.2 - (i - 1) * 0.18) % 1
+     local lift = phase < 0.4 and math.sin(phase / 0.4 * math.pi) or 0
+     d.Position = UDim2.fromOffset((i - 1) * (s + gap) + s / 2, s * 2 - math.floor(lift * s * 1.5))
+     d.BackgroundTransparency = 0.55 - lift * 0.55
+    end
+   end
+  elseif style == "Pulse" then
+   local s = math.floor(14 * scale)
+   ind.Root = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(s * 2, s * 2), ZIndex = z, Parent = parent })
+   local core = square(ind.Root, math.floor(s * 0.5), "Accent", z + 2); core.Position = UDim2.fromScale(0.5, 0.5)
+   local ring = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, ZIndex = z + 1, Parent = ind.Root })
+   local stroke = U.Stroke(ring, "Accent")
+   function ind.Step(t)
+    local p = (t * 1.1) % 1
+    local size = math.floor(s * 0.5 + p * s * 1.4)
+    ring.Size = UDim2.fromOffset(size, size)
+    stroke.Transparency = p
+    core.Rotation = math.floor(t * 180) % 360
+   end
+  elseif style == "Cup" then
+   -- tiny latte cup whose steam drifts upward; drawn from squares so it stays theme-driven
+   local p = math.max(1, math.floor(2 * scale))
+   ind.Root = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(10 * p, 12 * p), ZIndex = z, Parent = parent })
+   local body = { "bbbbbbbb  ", "baaaaaabbb", "bccccccb b", "bccccccb b", "bccccccbbb", " bccccb   ", "  bbbb    " }
+   local tokens = { b = "Border", a = "Accent", c = "Element" }
+   for y, row in ipairs(body) do
+    for x = 1, #row do
+     local ch = row:sub(x, x)
+     if tokens[ch] then
+      local px = C("Frame", { Size = UDim2.fromOffset(p, p), Position = UDim2.fromOffset((x - 1) * p, (y + 4) * p), ZIndex = z + 1, Parent = ind.Root })
+      Lib:Themed(px, { BackgroundColor3 = tokens[ch] })
+     end
+    end
+   end
+   local steam = {}
+   for i = 1, 3 do
+    local s = C("Frame", { Size = UDim2.fromOffset(p, p), ZIndex = z + 2, Parent = ind.Root }); Lib:Themed(s, { BackgroundColor3 = "Text" })
+    steam[i] = s
+   end
+   function ind.Step(t)
+    for i, s in ipairs(steam) do
+     local ph = (t * 0.8 + i / 3) % 1
+     local wiggle = math.floor(math.sin(ph * math.pi * 2 + i) + 0.5)
+     s.Position = UDim2.fromOffset((1 + i * 2 + wiggle) * p, math.floor((4 - ph * 4)) * p)
+     s.BackgroundTransparency = ph
+    end
+   end
+  else -- Spinner: 8 squares around a ring with a fading tail
+   local r = math.floor(8 * scale); local s = math.max(2, math.floor(3 * scale))
+   ind.Root = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(r * 2 + s, r * 2 + s), ZIndex = z, Parent = parent })
+   local dots = {}
+   for i = 1, 8 do
+    local a = (i - 1) / 8 * math.pi * 2
+    local d = square(ind.Root, s, "Accent", z + 1)
+    d.Position = UDim2.new(0.5, math.floor(math.cos(a) * r + 0.5), 0.5, math.floor(math.sin(a) * r + 0.5))
+    dots[i] = d
+   end
+   function ind.Step(t)
+    local head = math.floor(t * 12) % 8
+    for i, d in ipairs(dots) do
+     local dist = (head - (i - 1)) % 8
+     d.BackgroundTransparency = math.min(0.85, dist * 0.14)
+    end
+   end
+  end
+  function ind.Destroy() if ind.Root then ind.Root:Destroy(); ind.Root = nil end end
+  ind.Step(0)
+  return ind
+ end
+ Lib.BuildLoaderIndicator = buildIndicator
+
+ ---------------------------------------------------------------- inline element
+ local Loader = E.Extend("Loader")
+ --- Section:AddLoader(flag?, { Text, Style, Running = true, Tooltip })
+ function Container:AddLoader(a, b)
+  local flag, opts = Container.Args(a, b); opts = table.clone(opts); opts.Height = 20
+  local self = E.new(Loader, self, flag, opts)
+  self.Style = Styles[opts.Style] and opts.Style or "Spinner"
+  self:_makeLabel({ Size = UDim2.new(1, -70, 0, 16), Position = UDim2.fromOffset(0, 2) })
+  self.Slot = C("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(64, 20), Parent = self.Root })
+  self.Status = U.Text({ Text = "done", Visible = false, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromScale(1, 1), Parent = self.Slot }, "Success")
+  self:_rebuild()
+  self.Maid:Give(function() if self.Indicator then self.Indicator.Destroy() end end)
+  if opts.Running ~= false then self:Start() else self:Stop(opts.DoneText) end
+  return self
+ end
+ function Loader:_rebuild()
+  if self.Indicator then self.Indicator.Destroy() end
+  self.Indicator = buildIndicator(self.Style, self.Slot, 0.75)
+  self.Indicator.Root.AnchorPoint = Vector2.new(1, 0.5); self.Indicator.Root.Position = UDim2.new(1, 0, 0.5, 0)
+  self.Indicator.Root.Visible = self.Running == true
+ end
+ function Loader:Start(text)
+  if text then self:SetText(text) end
+  if self.Running then return self end
+  self.Running = true; self.Status.Visible = false; self.Indicator.Root.Visible = true
+  local t0 = os.clock()
+  self._conn = RunService.RenderStepped:Connect(function()
+   if self.Root.Visible and self.Indicator then self.Indicator.Step(os.clock() - t0) end
+  end)
+  self.Maid:Give(self._conn); self:_commit(true)
+  return self
+ end
+ --- Stops the animation; shows `doneText` (default "done") in the Success colour, or nothing when false.
+ function Loader:Stop(doneText)
+  if self._conn then self._conn:Disconnect(); self._conn = nil end
+  local was = self.Running; self.Running = false
+  if self.Indicator then self.Indicator.Root.Visible = false end
+  Lib:Themed(self.Status, { TextColor3 = "Success" })
+  self.Status.Visible = doneText ~= false
+  self.Status.Text = type(doneText) == "string" and doneText or "done"
+  if was then self:_commit(false) end
+  return self
+ end
+ --- Stops with an error message in the Error colour.
+ function Loader:Fail(text)
+  self:Stop(text or "failed"); Lib:Themed(self.Status, { TextColor3 = "Error" })
+  return self
+ end
+ function Loader:SetStyle(style) if Styles[style] then self.Style = style; self:_rebuild() end; return self end
+ function Loader:IsRunning() return self.Running == true end
+ function Loader:_set(v, silent) if v then self:Start() else self:Stop() end end
+ function Loader:Serialize() return nil end
+
+ ---------------------------------------------------------------- overlay
+ local active = {}
+ --- Shows a centred loading panel over the screen. Returns a handle.
+ function Lib:ShowLoader(opts)
+  if type(opts) == "string" then opts = { Text = opts } end
+  opts = opts or {}
+  local maid = U.Maid.new(); local h = { Maid = maid, Closed = false }
+  local style = Styles[opts.Style] and opts.Style or "Spinner"
+  local W, H = 260, opts.Title == false and 92 or 112
+  local overlay = maid:Give(C("TextButton", { Name = "Loader", Text = "", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 800, Parent = Lib.TooltipGui }))
+  Lib:Themed(overlay, { BackgroundColor3 = "Background" })
+  local panel = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 12), Size = UDim2.fromOffset(W, H), ZIndex = 801, Parent = overlay })
+  Lib:Themed(panel, { BackgroundColor3 = "Main" }); U.Stroke(panel, "Border"); U.Corner(panel, 6)
+  local inner = C("Frame", { Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), BackgroundTransparency = 1, ZIndex = 801, Parent = panel }); U.Stroke(inner, "Outline")
+  local top = C("Frame", { Size = UDim2.new(1, 0, 0, 2), ZIndex = 803, Parent = panel }); Lib:Themed(top, { BackgroundColor3 = "Accent" })
+  local y = 12
+  if opts.Title ~= false then
+   U.Text({ Text = tostring(opts.Title or "latte.lol"), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 16), ZIndex = 803, Parent = panel }, "Accent")
+   y += 20
+  end
+  local holder = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 30), ZIndex = 802, Parent = panel })
+  local ind = buildIndicator(style, holder, 1.1, 803)
+  ind.Root.AnchorPoint = Vector2.new(0.5, 0.5); ind.Root.Position = UDim2.fromScale(0.5, 0.5)
+  maid:Give(ind.Destroy)
+  h.Label = U.Text({ Text = tostring(opts.Text or "loading"), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(8, y + 36), Size = UDim2.new(1, -16, 0, 16), ZIndex = 803, Parent = panel }, "DimText")
+  local bar = C("Frame", { Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 3), Visible = false, ZIndex = 803, Parent = panel }); Lib:Themed(bar, { BackgroundColor3 = "Element" })
+  local fill = C("Frame", { Size = UDim2.fromScale(0, 1), ZIndex = 804, Parent = bar }); Lib:Themed(fill, { BackgroundColor3 = "Accent" })
+  local scale = C("UIScale", { Scale = 0.94, Parent = panel })
+
+  local blur
+  if opts.Blur ~= false then
+   blur = maid:Give(C("BlurEffect", { Size = 0, Parent = game:GetService("Lighting") }))
+   TweenService:Create(blur, TweenInfo.new(0.3), { Size = 12 }):Play()
+  end
+  TweenService:Create(overlay, TweenInfo.new(0.25), { BackgroundTransparency = 0.35 }):Play()
+  TweenService:Create(panel, TweenInfo.new(0.35, Enum.EasingStyle.Quint), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+  TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+
+  local t0, dots = os.clock(), 0
+  local base = h.Label.Text
+  maid:Give(RunService.RenderStepped:Connect(function()
+   local t = os.clock() - t0
+   ind.Step(t)
+   local d = math.floor(t * 3) % 4
+   if d ~= dots and not h.Finished then dots = d; h.Label.Text = base .. string.rep(".", d) end
+  end))
+  if opts.Cancellable then
+   maid:Give(overlay.Activated:Connect(function() U.SafeCall(opts.OnCancel); h:Close() end))
+  end
+
+  function h:SetText(t) base = tostring(t); self.Label.Text = base; return self end
+  --- 0..1 shows a determinate bar along the bottom; nil hides it.
+  function h:SetProgress(p)
+   if p == nil then bar.Visible = false; return self end
+   bar.Visible = true; Lib.Tween(fill, { Size = UDim2.fromScale(math.clamp(tonumber(p) or 0, 0, 1), 1) })
+   return self
+  end
+  function h:Close()
+   if self.Closed then return end; self.Closed = true
+   local i = table.find(active, self); if i then table.remove(active, i) end
+   TweenService:Create(overlay, TweenInfo.new(0.2), { BackgroundTransparency = 1 }):Play()
+   TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0.94 }):Play()
+   if blur then TweenService:Create(blur, TweenInfo.new(0.2), { Size = 0 }):Play() end
+   for _, o in ipairs(panel:GetDescendants()) do
+    pcall(function() TweenService:Create(o, TweenInfo.new(0.18), o:IsA("TextLabel") and { TextTransparency = 1 } or o:IsA("UIStroke") and { Transparency = 1 } or { BackgroundTransparency = 1 }):Play() end)
+   end
+   TweenService:Create(panel, TweenInfo.new(0.18), { BackgroundTransparency = 1 }):Play()
+   task.delay(0.22, function() maid:Clean() end)
+  end
+  --- Shows a success line, fills the bar, then closes after `delay` seconds (default 0.6).
+  function h:Done(text, delay)
+   if self.Closed then return end; self.Finished = true
+   self.Label.Text = tostring(text or "done"); Lib:Themed(self.Label, { TextColor3 = "Success" })
+   if bar.Visible then self:SetProgress(1) end
+   task.delay(tonumber(delay) or 0.6, function() self:Close() end)
+  end
+  function h:Fail(text, delay)
+   if self.Closed then return end; self.Finished = true
+   self.Label.Text = tostring(text or "failed"); Lib:Themed(self.Label, { TextColor3 = "Error" })
+   task.delay(tonumber(delay) or 1.2, function() self:Close() end)
+  end
+  if opts.Progress then h:SetProgress(opts.Progress) end
+  table.insert(active, h)
+  return h
+ end
+
+ --- Runs fn(handle, ...) behind a loader overlay; closes it with Done or Fail. Returns fn's results.
+ function Lib:WithLoader(opts, fn, ...)
+  local h = self:ShowLoader(opts)
+  local res = table.pack(pcall(fn, h, ...))
+  if res[1] then h:Done(); return table.unpack(res, 2, res.n) end
+  h:Fail("failed: " .. tostring(res[2])); Lib:Log("Error", tostring(res[2]))
+ end
+
+ Lib.Maid:Give(function() for _, h in ipairs(table.clone(active)) do h.Closed = true; h.Maid:Clean() end; table.clear(active) end)
+ return Loader
+end
+
+end
 -- latte.lol entry point. Factories are evaluated in explicit dependency order.
 -- In Studio put this directory in a ModuleScript named latte, with child ModuleScripts/folders.
 local factories = {
  "Utility", "Signal", "Theme", "Tween", "Input", "Config", "Components/Base",
  "Components/Popup", "Components/Toggle", "Components/Button", "Components/Slider",
  "Components/Dropdown", "Components/Textbox", "Components/Label", "Components/Keybind",
- "Components/ColorPicker", "Components/List", "Components/Image", "Components/Progress",
+ "Components/ColorPicker", "Components/List", "Components/Image", "Components/Progress", "Components/Loader",
  "Windows/Section", "Windows/Tab", "Windows/Window", "Windows/Widgets", "Windows/Console",
  "Windows/Watermark", "Windows/KeybindList", "Windows/Notifications", "Windows/Playerlist", "Windows/Visuals", "Windows/Presets", "Windows/Intro",
 }

@@ -73,6 +73,16 @@ return function(Lib)
 		if inst:IsA("TextButton") or inst:IsA("TextBox") then
 			if props == nil or props.Text == nil then inst.Text = "" end
 		end
+		-- 1px black text shadow. Follows TextTransparency so fades never leave a ghost outline.
+		if (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox"))
+			and Lib.Theme and Lib.Theme.TextShadow ~= false
+			and (props == nil or props.TextStrokeTransparency == nil) then
+			inst.TextStrokeColor3 = Color3.new(0, 0, 0)
+			inst.TextStrokeTransparency = inst.TextTransparency
+			inst:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+				inst.TextStrokeTransparency = inst.TextTransparency
+			end)
+		end
 		for _, child in ipairs(children or {}) do child.Parent = inst end
 		inst.Parent = parent
 		return inst
@@ -378,7 +388,8 @@ return function(Lib)
 		Error = Color3.fromRGB(222, 92, 84),
 		Font = Enum.Font.Code,
 		FontFace = Font.fromEnum(Enum.Font.Code),
-		TextSize = 12,
+		TextSize = 11,                                  -- 11px = 8.25pt
+		TextShadow = true,                              -- 1px black text shadow; set false before creating UI to disable
 		-- Design & background customization tokens
 		WindowTransparency = 0,
 		SectionTransparency = 0,
@@ -603,6 +614,10 @@ return function(Lib)
 		["Cozette Vector"] = "cozette-vector.ttf",
 		["Lucida Console"] = "lucida-console.ttf",
 		["Open Sans PX"] = "open-sans-px.ttf",
+		["Tahoma 8pt Bold XP"] = "TAHOMA-8PT-BOLD-WINDOWS-XP.TTF",
+		["Pixel Arial"] = "PIXEARG_.TTF",
+		["SGK075"] = "SGK075.ttf",
+		["Teachers Pet"] = "teachers-pet.ttf",
 	}
 	Theme.CustomFontNames = { "Default (Code)" }
 	do
@@ -634,13 +649,11 @@ return function(Lib)
 				writefile(fontPath, data)
 			end
 			local jsonPath = "latte-ui/fonts/" .. name:gsub("[^%w%-_]", "_") .. ".json"
-			if not (isfile and isfile(jsonPath)) then
-				local payload = HttpService:JSONEncode({
-					name = name,
-					faces = { { name = "Regular", weight = 400, style = "normal", assetId = getcustomasset(fontPath) } },
-				})
-				writefile(jsonPath, payload)
-			end
+			-- Rewritten on every load: the asset id from getcustomasset can change between sessions.
+			writefile(jsonPath, HttpService:JSONEncode({
+				name = name,
+				faces = { { name = "Regular", weight = 400, style = "normal", assetId = getcustomasset(fontPath) } },
+			}))
 			Lib:SetTheme({ FontFace = Font.new(getcustomasset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal) })
 		end)
 		if not ok then Lib.FontName = "Default (Code)" end
@@ -1719,7 +1732,7 @@ return function(Lib)
 			self.ValueLabel.Position = UDim2.fromScale(0.5, 0)
 			self.ValueLabel.Size = UDim2.fromScale(1, 1)
 			self.ValueLabel.TextXAlignment = Enum.TextXAlignment.Center
-			self.ValueLabel.TextSize = 12
+			self.ValueLabel.TextSize = Lib.Theme.TextSize
 		end
 
 		-- inline value editor (double/right click)
@@ -2733,7 +2746,7 @@ return function(Lib)
 	end
 
 	local function smallButton(parent, text, size)
-		local b = Create("TextButton", { Size = size, Text = text, TextSize = 12, Parent = parent })
+		local b = Create("TextButton", { Size = size, Text = text, TextSize = Lib.Theme.TextSize, Parent = parent })
 		Lib:Themed(b, { BackgroundColor3 = "Element", TextColor3 = "Text", FontFace = "FontFace" })
 		local st = Utility.Stroke(b, "Border")
 		Element.Hover(st, "Color", "Border", "Accent", b)
@@ -2799,7 +2812,7 @@ return function(Lib)
 		-- inputs row
 		local inputs = Create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 3, Parent = c })
 		local function field(pos, size, placeholder)
-			local f = Create("TextBox", { Position = pos, Size = size, PlaceholderText = placeholder, ClearTextOnFocus = false, TextSize = 12, Parent = inputs })
+			local f = Create("TextBox", { Position = pos, Size = size, PlaceholderText = placeholder, ClearTextOnFocus = false, TextSize = Lib.Theme.TextSize, Parent = inputs })
 			Lib:Themed(f, { BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "DimText", FontFace = "FontFace" })
 			Utility.Stroke(f, "Border")
 			return f
@@ -4098,7 +4111,7 @@ return function(Lib)
 
 	local function espText(parent, size)
 		local label = C("TextLabel", {
-			BackgroundTransparency = 1, Text = "", TextSize = size or 12, TextColor3 = WHITE,
+			BackgroundTransparency = 1, Text = "", TextSize = size or Lib.Theme.TextSize, TextColor3 = WHITE,
 			TextStrokeTransparency = 1, Size = UDim2.fromOffset(220, 14),
 			AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Parent = parent,
 		})
@@ -5291,7 +5304,7 @@ local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()
 end
 -- BUNDLE_RESOLVER: Build.lua replaces resolve with its private factory map.
-local Lib = { Version = "1.2.0", Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
+local Lib = { Version = "1.2.1", Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Verdana" }
 Lib.Utility = resolve("Utility")(Lib); Lib.Maid = Lib.Utility.Maid.new()
 Lib.Signal = resolve("Signal")(Lib); resolve("Theme")(Lib)
 Lib.Tween = resolve("Tween")(Lib); Lib.Input = resolve("Input")(Lib)

@@ -3600,8 +3600,8 @@ return function(Lib)
   local accent = C("Frame", { Size = UDim2.new(1, 0, 0, 1), Parent = self.Root }); Lib:Themed(accent, { BackgroundColor3 = "Accent" }); self.AccentLine = accent
   self.AccentGradient = U.Gradient(accent, 0, true)
   self.HeaderLine = C("Frame", { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 1), Parent = self.Root }); Lib:Themed(self.HeaderLine, { BackgroundColor3 = "Outline" })
-	  self.Header = U.Text({ Text = title, Position = UDim2.fromOffset(10, 1), Size = UDim2.new(1, -20, 0, 25), Parent = self.Root }, "Text")
-	  self.Holder = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 35), Size = UDim2.new(1, -20, 1, -45), Parent = self.Root })
+	  self.Header = U.Text({ Text = title, Position = UDim2.fromOffset(12, 1), Size = UDim2.new(1, -24, 0, 25), Parent = self.Root }, "Text")
+	  self.Holder = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 37), Size = UDim2.new(1, -24, 1, -49), Parent = self.Root })
   Lib.Input.MakeDraggable(self.Header, self.Root, function() return not self.Disabled end, self.Maid)
   table.insert(Lib.Widgets, self); return self
  end
@@ -3692,7 +3692,7 @@ return function(Lib)
   opts = table.clone(opts or {})
   if Lib.Watermark and not Lib.Watermark.Destroyed then Lib.Watermark:Destroy() end
   local autoWidth = opts.Size == nil
-  opts.Size = opts.Size or UDim2.fromOffset(0, 26)
+  opts.Size = opts.Size or UDim2.fromOffset(0, 30)
   local self = Lib.Widget.new(opts.Title or "latte.lol", opts); self.Holder:Destroy(); self.HeaderLine:Destroy()
   local header = self.Header
   header.RichText = true
@@ -3702,10 +3702,10 @@ return function(Lib)
    header.Size = UDim2.new(0, 0, 1, -1)
    header.AutomaticSize = Enum.AutomaticSize.X
    header.TextTruncate = Enum.TextTruncate.None
-   U.Padding(header, 0, 10, 0, 10)
+   U.Padding(header, 0, 14, 0, 14)
   else
-   header.Position = UDim2.fromOffset(10, 1)
-   header.Size = UDim2.new(1, -20, 1, -1)
+   header.Position = UDim2.fromOffset(14, 1)
+   header.Size = UDim2.new(1, -28, 1, -1)
   end
   if opts.Gradient == false and self.AccentGradient then self.AccentGradient:Destroy(); self.AccentGradient = nil end
   if opts.Draggable == false then self.Disabled = true end
@@ -3811,17 +3811,17 @@ __factories["Windows/KeybindList"] = function()
 	  Position, Visible }) ]]
 return function(Lib)
  local U, C = Lib.Utility, Lib.Utility.Create
- local ROW, TOP = 18, 27
+ local ROW, TOP, PAD, BOTTOM = 20, 27, 12, 10
  local function esc(s) return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
  --- Creates the automatically updated list of active keybinds.
  function Lib:CreateKeybindList(opts)
   opts = table.clone(opts or {}); opts.Position = opts.Position or UDim2.fromOffset(12, 60)
   local width = opts.Width or (opts.Size and opts.Size.X.Offset) or 220
-  opts.Size = UDim2.fromOffset(width, TOP + ROW + 8)
+  opts.Size = UDim2.fromOffset(width, TOP + ROW + 6 + BOTTOM)
   if self.KeybindList then self.KeybindList:Destroy() end
   local widget = Lib.Widget.new(opts.Title or "keybinds", opts)
-  widget.Holder.Position = UDim2.fromOffset(10, TOP + 4)
-  widget.Holder.Size = UDim2.new(1, -20, 1, -(TOP + 8))
+  widget.Holder.Position = UDim2.fromOffset(PAD, TOP + 6)
+  widget.Holder.Size = UDim2.new(1, -PAD * 2, 1, -(TOP + 6 + BOTTOM))
   widget.Rows = {}
   local empty = U.Text({ Text = opts.EmptyText or "nothing active", Size = UDim2.new(1, 0, 0, ROW), Visible = false, Parent = widget.Holder }, "DimText")
   local function row(i)
@@ -3849,7 +3849,7 @@ return function(Lib)
    for i = #binds + 1, #self.Rows do self.Rows[i].Root.Visible = false end
    empty.Visible = #binds == 0
    self.Count = #binds
-   self.Root.Size = UDim2.fromOffset(width, TOP + math.max(1, #binds) * ROW + 8)
+   self.Root.Size = UDim2.fromOffset(width, TOP + 6 + math.max(1, #binds) * ROW + BOTTOM)
    self.Root.Visible = self.Visible and not (opts.HideWhenEmpty and #binds == 0)
   end
   --- Queues one redraw; many state changes in the same frame cost a single update.
@@ -4099,7 +4099,7 @@ return function(Lib)
 		Settings = {
 			Enabled = false, Box = true, Name = true, HealthBar = true, Distance = false,
 			Tracer = false, Chams = false, TeamCheck = false, MaxDistance = 2000,
-			Glow = true, Gradient = true, Fill = true,
+			Glow = true, Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
 			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
 			ChamsColor = Color3.fromRGB(198, 149, 99),
 			TextColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.6,
@@ -4133,6 +4133,38 @@ return function(Lib)
 		})
 		return img, C("UIGradient", { Rotation = 90, Parent = img })
 	end
+	-- Box fill is a pre-made gradient texture (white, transparent at the top -> opaque at the bottom),
+	-- tinted with ImageColor3. Two copies (one flipped) give the two-colour gradient without UIGradient.
+	-- Override with Lib:SetESP("FillImage", "rbxassetid://..." or a web link).
+	local FILL_PNG = "\137\80\78\71\13\10\26\10\0\0\0\13\73\72\68\82\0\0\0\2\0\0\0\128\8\6\0\0\0\33\206\184\247\0\0\1\57\73\68\65\84\120\218\85\198\107\68\29\0\0\128\209\219\251\161\135\74\165\148\82\82\82\146\146\100\74\146\36\73\146\36\145\36\137\36\137\36\50\35\137\204\72\100\34\145\200\152\72\68\34\17\137\72\68\34\18\17\137\136\68\220\156\126\117\63\14\95\32\24\12\6\8\124\159\48\66\38\28\19\129\137\36\100\162\48\209\152\24\76\44\38\14\19\143\73\192\36\98\146\48\201\152\20\76\42\38\13\147\142\201\192\100\98\178\48\217\152\28\76\46\38\15\147\143\41\192\20\98\138\48\197\152\18\76\41\166\12\83\142\169\192\84\98\170\48\213\152\26\76\45\166\14\243\3\83\143\105\192\52\98\154\48\205\152\22\76\43\166\13\211\142\233\192\116\98\186\48\221\152\30\76\47\166\15\211\143\25\192\12\98\134\48\195\152\17\204\40\102\12\51\142\153\192\76\98\166\48\211\152\25\204\44\102\14\243\19\243\11\51\143\89\192\44\98\150\48\191\49\127\48\203\152\21\204\42\230\47\102\13\179\142\217\192\108\98\182\48\219\152\127\152\255\152\29\204\46\102\15\179\143\57\192\28\98\142\48\199\152\19\204\41\230\12\115\142\185\192\92\98\174\48\215\152\27\204\45\230\14\115\143\121\192\60\98\158\48\207\152\23\204\43\230\13\243\142\249\192\124\245\9\208\6\103\150\51\17\243\39\0\0\0\0\73\69\78\68\174\66\96\130"
+	local FILL_FALLBACK = "rbxassetid://4155801252"
+	local fillImage
+	local function getFillImage()
+		local custom = ESP.Settings.FillImage
+		if type(custom) == "string" and custom ~= "" and not custom:match("^https?://") then return custom end
+		if fillImage then return fillImage end
+		fillImage = FILL_FALLBACK
+		pcall(function()
+			local getAsset = (type(getcustomasset) == "function" and getcustomasset) or (type(getsynasset) == "function" and getsynasset) or nil
+			if not getAsset or type(writefile) ~= "function" then return end
+			if isfolder and not isfolder(Lib.Folder) then makefolder(Lib.Folder) end
+			if isfolder and not isfolder(assetFolder()) then makefolder(assetFolder()) end
+			local path = assetFolder() .. "/esp-fill.png"
+			writefile(path, FILL_PNG)
+			local asset = getAsset(path)
+			if type(asset) == "string" and asset ~= "" then fillImage = asset end
+		end)
+		return fillImage
+	end
+	local function fillLayer(parent, flipped)
+		local img = C("ImageLabel", {
+			BackgroundTransparency = 1, Image = "", ImageColor3 = WHITE, ScaleType = Enum.ScaleType.Stretch,
+			Size = UDim2.fromScale(1, 1), Rotation = flipped and 180 or 0, Parent = parent,
+		})
+		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = img })
+		return img
+	end
+
 	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
 	local function buildParts(parent)
 		local o = { Version = -1, Glows = {} }
@@ -4144,7 +4176,8 @@ return function(Lib)
 		end
 		o.Box = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Visible = false, Parent = parent })
 		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = o.Box })
-		o.FillGradient = C("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.97, 0.8), Parent = o.Box })
+		o.FillBottom = fillLayer(o.Box, false) -- second colour, strongest at the feet
+		o.FillTop = fillLayer(o.Box, true)     -- first colour, strongest at the head
 		o.BoxStroke = C("UIStroke", { Color = WHITE, Thickness = 1.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = o.Box })
 		o.BoxGradient = C("UIGradient", { Rotation = 90, Parent = o.BoxStroke })
 		o.HealthBack = C("Frame", { BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Visible = false, Parent = parent })
@@ -4167,10 +4200,23 @@ return function(Lib)
 		local first = s.BoxColor
 		local second = s.Gradient and (s.BoxColor2 or first) or first
 		local colors = ColorSequence.new(first, second)
-		o.BoxGradient.Color = colors; o.FillGradient.Color = colors; o.TracerGradient.Color = colors
+		o.BoxGradient.Color = colors; o.TracerGradient.Color = colors
+		local image = s.Fill and getFillImage() or ""
+		if type(s.FillImage) == "string" and s.FillImage:match("^https?://") and s.Fill then
+			task.spawn(function()
+				local asset = Lib:WebImage(s.FillImage)
+				if asset and o.FillBottom.Parent then o.FillBottom.Image = asset; o.FillTop.Image = asset end
+			end)
+		end
+		o.FillBottom.Image = image; o.FillTop.Image = image
+		o.FillBottom.ImageColor3 = second; o.FillTop.ImageColor3 = first
+		local strength = math.clamp(tonumber(s.FillTransparency) or 0.75, 0, 1)
+		o.FillBottom.ImageTransparency = strength
+		o.FillTop.ImageTransparency = math.min(1, strength + 0.12)
+		o.FillBottom.Visible = s.Fill; o.FillTop.Visible = s.Fill
 		for _, g in ipairs(o.Glows) do g.grad.Color = colors end
 		o.NameGradient.Color = s.Gradient and ColorSequence.new(WHITE:Lerp(first, 0.35), WHITE:Lerp(second, 0.75)) or ColorSequence.new(s.TextColor)
-		o.Box.BackgroundTransparency = s.Fill and 0 or 1
+		o.Box.BackgroundTransparency = 1
 		o.HealthGlow.Enabled = s.Glow == true
 		o.DistanceLabel.TextColor3 = s.TextColor; o.DistanceLabel.TextTransparency = 0.25
 	end
@@ -4366,14 +4412,35 @@ return function(Lib)
 		local card = C("Frame", { Size = UDim2.fromScale(1, 1), ClipsDescendants = true, Parent = dock })
 		self.Maid:Give(card)
 		Lib:Themed(card, { BackgroundColor3 = "Background" }); U.Stroke(card, "Outline"); U.Corner(card, 6)
-		local header = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), Parent = card })
-		U.Text({ Text = ":: esp preview", Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -72, 1, 0), Parent = header }, "Text")
-		local dockButton = U.Text({ Text = "pop out", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 56, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = header }, "DimText", "TextButton")
-		local line = C("Frame", { BackgroundColor3 = WHITE, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 1), Parent = card })
+		local HEAD, PADDING, FOOT = 26, 8, 20
+		local header = C("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.new(1, 0, 0, HEAD), Parent = card })
+		local dot = C("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(6, 6), Parent = header })
+		Lib:Themed(dot, { BackgroundColor3 = "Accent" }); C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = dot })
+		U.Text({ Text = "esp preview", Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -96, 1, 0), Parent = header }, "Text")
+		local dockButton = U.Text({ Text = "pop out", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 60, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = header }, "DimText", "TextButton")
+		local line = C("Frame", { BackgroundColor3 = WHITE, Position = UDim2.fromOffset(0, HEAD), Size = UDim2.new(1, 0, 0, 1), Parent = card })
 		Lib:Themed(C("UIGradient", { Parent = line }), { Color = function(t) return ColorSequence.new(t.Accent, t.Background) end })
 
-		local stage = C("Frame", { BackgroundColor3 = WHITE, ClipsDescendants = true, Position = UDim2.fromOffset(0, 23), Size = UDim2.new(1, 0, 1, -23), Parent = card })
+		-- inset stage with its own rounded border, so the drawings never touch the card edges
+		local stage = C("Frame", { BackgroundColor3 = WHITE, ClipsDescendants = true, Position = UDim2.fromOffset(PADDING, HEAD + 1 + PADDING), Size = UDim2.new(1, -PADDING * 2, 1, -(HEAD + 1 + PADDING * 2 + FOOT)), Parent = card })
 		Lib:Themed(C("UIGradient", { Rotation = 90, Parent = stage }), { Color = function(t) return ColorSequence.new(t.Main, t.Background) end })
+		U.Stroke(stage, "Outline"); U.Corner(stage, 4)
+		-- faint grid and a floor shadow under the character
+		for i = 1, 5 do
+			local gx = C("Frame", { BorderSizePixel = 0, BackgroundTransparency = 0.965, BackgroundColor3 = WHITE, Position = UDim2.fromScale(i / 6, 0), Size = UDim2.new(0, 1, 1, 0), Parent = stage })
+			local gy = C("Frame", { BorderSizePixel = 0, BackgroundTransparency = 0.965, BackgroundColor3 = WHITE, Position = UDim2.fromScale(0, i / 6), Size = UDim2.new(1, 0, 0, 1), Parent = stage })
+			gx.ZIndex, gy.ZIndex = 1, 1
+		end
+		local floor = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.9), Size = UDim2.fromScale(0.5, 0.06), BackgroundColor3 = BLACK, BackgroundTransparency = 0.55, Parent = stage })
+		C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = floor })
+		local footer = U.Text({ Text = "", RichText = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -2), Size = UDim2.new(1, -24, 0, FOOT), TextSize = 11, Parent = card }, "DimText")
+		local function updateFooter(s)
+			local on = {}
+			for _, k in ipairs({ "Box", "Fill", "Glow", "Name", "HealthBar", "Distance", "Tracer", "Chams" }) do
+				if s[k] then table.insert(on, (k == "HealthBar" and "health" or k:lower())) end
+			end
+			footer.Text = (#on > 0 and table.concat(on, "  ·  ") or "nothing enabled") .. '  <font transparency="0.5">· drag to rotate</font>'
+		end
 		local halos = {}
 		for i, scale in ipairs({ 0.95, 0.7, 0.45 }) do
 			local halo = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(scale, scale), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 0.94, Parent = stage })
@@ -4394,13 +4461,16 @@ return function(Lib)
 		local function draw()
 			if self.Destroyed then return end
 			local s = ESP.Settings
+			updateFooter(s)
+			floor.Visible = model ~= nil
 			empty.Visible = model == nil
 			for _, halo in ipairs(halos) do halo.Visible = s.Glow == true and model ~= nil; halo.BackgroundColor3 = s.Gradient and s.BoxColor:Lerp(s.BoxColor2 or s.BoxColor, 0.5) or s.BoxColor end
 			if not model or not modelSize then hideParts(parts); return end
 			local area = overlay.AbsoluteSize
-			local h = math.floor(area.Y * 0.72)
-			local w = math.floor(math.min(area.X - 48, h * math.clamp(modelSize.X / modelSize.Y, 0.5, 0.85)))
-			local x, y = math.floor((area.X - w) / 2), math.floor((area.Y - h) / 2) + 4
+			-- leave room for the name above, distance below and the health bar on the left
+			local h = math.floor(math.max(20, area.Y - 64) * 0.86)
+			local w = math.floor(math.min(area.X - 64, h * math.clamp(modelSize.X / modelSize.Y, 0.5, 0.85)))
+			local x, y = math.floor((area.X - w) / 2), math.floor((area.Y - h) / 2) + 2
 			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
 			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25)
 			layoutTracer(parts, s, area.X / 2, area.Y, area.X / 2, y + h)
@@ -4453,7 +4523,7 @@ return function(Lib)
 			float.Size = UDim2.fromOffset(math.max(180, size.X), math.max(160, size.Y))
 			float.Position = UDim2.fromOffset(at.X, at.Y); float.Visible = true
 			card.Parent = float
-			dock.Size = UDim2.new(1, 0, 0, 22); placeholder.Visible = true; dockButton.Text = "dock"
+			dock.Size = UDim2.new(1, 0, 0, 26); placeholder.Visible = true; dockButton.Text = "dock"
 			return self
 		end
 		--- Puts the preview back into its section.
@@ -4728,7 +4798,7 @@ __factories["Windows/Hud"] = function()
 return function(Lib)
  local U, C = Lib.Utility, Lib.Utility.Create
  local Players, RunService = game:GetService("Players"), game:GetService("RunService")
- local TOP, PAD, ROW = 27, 10, 18
+ local TOP, PAD, ROW, BOTTOM = 27, 12, 20, 10
  local LOW, MID, HIGH = Color3.fromRGB(235, 87, 87), Color3.fromRGB(240, 200, 90), Color3.fromRGB(110, 220, 140)
  local function healthColor(k)
   if k < 0.5 then return LOW:Lerp(MID, k * 2) end
@@ -4754,11 +4824,11 @@ return function(Lib)
   assert(not self.Unloaded, "library is unloaded")
   opts = table.clone(opts or {}); opts.Position = opts.Position or UDim2.fromOffset(12, 200)
   local width = opts.Width or (opts.Size and opts.Size.X.Offset) or 200
-  opts.Size = UDim2.fromOffset(width, TOP + ROW + 8)
+  opts.Size = UDim2.fromOffset(width, TOP + ROW + 6 + BOTTOM)
   if Lib.Indicators and not Lib.Indicators.Destroyed then Lib.Indicators:Destroy() end
   local widget = Lib.Widget.new(opts.Title or "indicators", opts)
-  widget.Holder.Position = UDim2.fromOffset(PAD, TOP + 4)
-  widget.Holder.Size = UDim2.new(1, -PAD * 2, 1, -(TOP + 8))
+  widget.Holder.Position = UDim2.fromOffset(PAD, TOP + 6)
+  widget.Holder.Size = UDim2.new(1, -PAD * 2, 1, -(TOP + 6 + BOTTOM))
   widget.Items, widget.Order = {}, {}
   local empty = U.Text({ Text = opts.EmptyText or "nothing active", Size = UDim2.new(1, 0, 0, ROW), Visible = false, Parent = widget.Holder }, "DimText")
 
@@ -4770,7 +4840,7 @@ return function(Lib)
    end
    empty.Visible = shown == 0
    self.Count = shown
-   self.Root.Size = UDim2.fromOffset(width, TOP + math.max(ROW, y) + 8)
+   self.Root.Size = UDim2.fromOffset(width, TOP + 6 + math.max(ROW, y) + BOTTOM)
    self.Root.Visible = self.Visible and not (opts.HideWhenEmpty and shown == 0)
   end
   --- Queues one redraw; many changes in the same frame cost a single update.
@@ -4789,14 +4859,15 @@ return function(Lib)
    local hasBar = o.Bar == true or (o.Bar ~= false and o.Max ~= nil)
    local item = {
     Name = name, Visible = o.Visible ~= false, Min = tonumber(o.Min) or 0, Max = tonumber(o.Max) or 1,
-    Height = hasBar and ROW + 6 or ROW, Format = o.Format,
+    Height = hasBar and ROW + 8 or ROW, Format = o.Format,
    }
    item.Root = C("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, item.Height), Parent = self.Holder })
    item.Label = U.Text({ Text = tostring(o.Text or name), Size = UDim2.new(1, -84, 0, ROW), Parent = item.Root }, "Text")
    item.ValueLabel = U.Text({ Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 80, 0, ROW), TextXAlignment = Enum.TextXAlignment.Right, Parent = item.Root })
    paint(item.ValueLabel, "TextColor3", o.Color)
    if hasBar then
-    item.Bar = C("Frame", { Position = UDim2.fromOffset(0, ROW), Size = UDim2.new(1, 0, 0, 2), Parent = item.Root })
+    item.Bar = C("Frame", { Position = UDim2.fromOffset(0, ROW + 1), Size = UDim2.new(1, 0, 0, 3), Parent = item.Root })
+    U.Corner(item.Bar, 2)
     Lib:Themed(item.Bar, { BackgroundColor3 = "Element" })
     item.Fill = C("Frame", { Size = UDim2.fromScale(0, 1), Parent = item.Bar })
     paint(item.Fill, "BackgroundColor3", o.Color); U.Gradient(item.Fill)

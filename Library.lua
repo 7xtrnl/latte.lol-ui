@@ -207,7 +207,7 @@ return function(Lib)
 
 	---------------------------------------------------------------- Screen helpers
 	function Utility.MousePos()
-		return UserInputService:GetMouseLocation() - Vector2.new(0, 0)
+		return UserInputService:GetMouseLocation()
 	end
 
 	function Utility.ScreenSize()
@@ -444,6 +444,7 @@ return function(Lib)
 
 	--- Sets theme tokens. Accepts a preset name or a partial token table.
 	function Lib:SetTheme(tokens)
+		local full = type(tokens) == "string"
 		if type(tokens) == "string" then
 			local preset = Theme.Presets[tokens]
 			assert(preset, "unknown theme preset: " .. tokens)
@@ -476,8 +477,10 @@ return function(Lib)
 		for inst, map in pairs(registry) do
 			if inst.Parent ~= nil or inst:IsA("ScreenGui") then
 				for prop, token in pairs(map) do
-					local v = resolve(token)
-					if v ~= nil then pcall(function() inst[prop] = v end) end
+					if full or type(token) == "function" or tokens[token] ~= nil then
+						local v = resolve(token)
+						if v ~= nil then pcall(function() inst[prop] = v end) end
+					end
 				end
 			end
 		end
@@ -694,7 +697,7 @@ return function(Lib)
 	end
 
 	--- Makes `frame` draggable by `handle`, clamped to the screen.
-	function Input.MakeDraggable(handle, frame, enabled)
+	function Input.MakeDraggable(handle, frame, enabled, maid)
 		local conn = handle.InputBegan:Connect(function(input)
 			if enabled and not enabled() then return end
 			if not Utility.IsClick(input) then return end
@@ -711,14 +714,14 @@ return function(Lib)
 				frame.Position = UDim2.fromOffset(math.floor(x - parentPos.X + anchorOffset.X), math.floor(y - parentPos.Y + anchorOffset.Y))
 			end, nil, "drag")
 		end)
-		Lib.Maid:Give(conn)
+		;(maid or Lib.Maid):Give(conn)
 		return conn
 	end
 
 	--- Makes `frame` resizable by dragging `grip`.
-	function Input.MakeResizable(grip, frame, minSize)
+	function Input.MakeResizable(grip, frame, minSize, maid)
 		minSize = minSize or Vector2.new(400, 300)
-		Lib.Maid:Give(grip.InputBegan:Connect(function(input)
+		;(maid or Lib.Maid):Give(grip.InputBegan:Connect(function(input)
 			if not Utility.IsClick(input) then return end
 			local start = Vector2.new(input.Position.X, input.Position.Y)
 			local origin = frame.AbsoluteSize
@@ -736,7 +739,18 @@ return function(Lib)
 		MouseButton1 = "MB1", MouseButton2 = "MB2", MouseButton3 = "MB3",
 		LeftShift = "LShift", RightShift = "RShift", LeftControl = "LCtrl", RightControl = "RCtrl",
 		LeftAlt = "LAlt", RightAlt = "RAlt", Return = "Enter", Space = "Space", CapsLock = "Caps",
+		One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7", Eight = "8", Nine = "9", Zero = "0",
+		KeypadOne = "Num1", KeypadTwo = "Num2", KeypadThree = "Num3", KeypadFour = "Num4", KeypadFive = "Num5",
+		KeypadSix = "Num6", KeypadSeven = "Num7", KeypadEight = "Num8", KeypadNine = "Num9", KeypadZero = "Num0",
+		PageUp = "PgUp", PageDown = "PgDn", Insert = "Ins", Delete = "Del", Backspace = "Bksp", Escape = "Esc",
+		LeftSuper = "LWin", RightSuper = "RWin", Backquote = "`", Minus = "-", Equals = "=", Comma = ",", Period = ".",
+		Slash = "/", BackSlash = "\\", Semicolon = ";", Quote = "'", LeftBracket = "[", RightBracket = "]",
+		ButtonA = "Pad A", ButtonB = "Pad B", ButtonX = "Pad X", ButtonY = "Pad Y", ButtonL1 = "LB", ButtonR1 = "RB",
+		ButtonL2 = "LT", ButtonR2 = "RT", ButtonL3 = "LS", ButtonR3 = "RS", ButtonStart = "Start", ButtonSelect = "Select",
+		DPadUp = "DPad Up", DPadDown = "DPad Down", DPadLeft = "DPad Left", DPadRight = "DPad Right",
 	}
+
+	local function isPadKey(name) return name:sub(1, 6) == "Button" or name:sub(1, 4) == "DPad" end
 
 	--- Returns a short display name for a key name ("LeftShift" -> "LShift").
 	function Input.KeyName(name)
@@ -751,6 +765,8 @@ return function(Lib)
 			return input.KeyCode.Name
 		elseif t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.MouseButton2 or t == Enum.UserInputType.MouseButton3 then
 			return t.Name
+		elseif t.Name:sub(1, 7) == "Gamepad" and isPadKey(input.KeyCode.Name) then
+			return input.KeyCode.Name
 		end
 		return nil
 	end
@@ -769,7 +785,13 @@ return function(Lib)
 			return UserInputService:IsMouseButtonPressed(Enum.UserInputType[keyName])
 		end
 		local ok, code = pcall(function() return Enum.KeyCode[keyName] end)
-		return ok and UserInputService:IsKeyDown(code) or false
+		if not ok then return false end
+		if isPadKey(keyName) then
+			local down = false
+			pcall(function() down = UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, code) end)
+			return down
+		end
+		return UserInputService:IsKeyDown(code)
 	end
 
 	return Input
@@ -1651,7 +1673,7 @@ return function(Lib)
 			Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 5, ClearTextOnFocus = false,
 			TextSize = Lib.Theme.TextSize, Parent = self.Bar,
 		})
-		Lib:Themed(self.Input, { BackgroundColor3 = "Element", TextColor3 = "Text", Font = "Font" })
+		Lib:Themed(self.Input, { BackgroundColor3 = "Element", TextColor3 = "Text", FontFace = "FontFace" })
 
 		local hit = Create("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 4), Position = UDim2.fromOffset(0, -2), ZIndex = 4, Parent = self.Bar })
 		self.Hit = hit
@@ -1866,7 +1888,7 @@ return function(Lib)
 					TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center,
 					TextSize = Lib.Theme.TextSize, Parent = content,
 			})
-			Lib:Themed(self.Search, { BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "DimText", Font = "Font" })
+			Lib:Themed(self.Search, { BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "DimText", FontFace = "FontFace" })
 			Utility.Padding(self.Search, 0, 4, 0, 6)
 			Utility.Stroke(self.Search, "Border")
 			local debounce
@@ -2106,14 +2128,14 @@ return function(Lib)
 				TextTruncate = Enum.TextTruncate.AtEnd, ClipsDescendants = true,
 			Parent = frame,
 		})
-		Lib:Themed(self.Box, { TextColor3 = "Text", PlaceholderColor3 = "DimText", Font = "Font" })
+		Lib:Themed(self.Box, { TextColor3 = "Text", PlaceholderColor3 = "DimText", FontFace = "FontFace" })
 		if clear then
 			local x = Create("TextButton", {
 					Text = "x", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -1, 0, 0), Size = UDim2.fromOffset(18, 20),
 					BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center,
 					TextSize = Lib.Theme.TextSize, Parent = frame,
 			})
-			Lib:Themed(x, { TextColor3 = "DimText", Font = "Font" })
+			Lib:Themed(x, { TextColor3 = "DimText", FontFace = "FontFace" })
 			Element.Hover(x, "TextColor3", "DimText", "Accent")
 			x.Activated:Connect(function() if not self.Disabled then self.Box.Text = "" self:Set("") end end)
 		end
@@ -2222,9 +2244,14 @@ end
 __factories["Components/Keybind"] = function()
 
 --[[ latte.lol · Keybind
-	Key / mouse-button picker with Toggle, Hold, Always and Off modes (right-click menu),
-	"..." listening state, Escape/Backspace to unbind, GetState(), state callback, OnClick,
-	and automatic registration in the Keybind List. Inline on a toggle it drives the toggle. ]]
+	Key / mouse / gamepad picker rendered as a small pill.
+	- click to listen, press any key; Escape cancels, Backspace / Delete clears
+	- modifier combos (Ctrl + Shift + E); press and release a modifier alone to bind just it
+	- listening times out after Lib.KeybindTimeout seconds
+	- Toggle, Hold, Always and Off modes plus "clear bind" in the right-click menu
+	- Blacklist = { "W", "A", "S", "D" } rejects keys, AllowMouse = false rejects mouse buttons
+	- GetState(), GetDisplay(), state callback, OnClick, automatic Keybind List registration
+	Inline on a toggle it drives the toggle. ]]
 return function(Lib)
 	local UserInputService = game:GetService("UserInputService")
 	local Utility, Create, Element, Container, Input = Lib.Utility, Lib.Utility.Create, Lib.Element, Lib.Container, Lib.Input
@@ -2232,7 +2259,71 @@ return function(Lib)
 	local Keybind = Element.Extend("Keybind")
 	Keybind.Modes = { "Toggle", "Hold", "Always", "Off" }
 	Lib.Keybinds = Lib.Keybinds or {}
+	if Lib.KeybindTimeout == nil then Lib.KeybindTimeout = 6 end -- seconds; 0 disables
+	if Lib.KeybindStyle == nil then Lib.KeybindStyle = "Pill" end -- "Pill" | "Bracket"
 
+	---------------------------------------------------------------- Modifiers
+	local MOD_ORDER = { "Ctrl", "Shift", "Alt" }
+	local MOD_OF_KEY = {
+		LeftControl = "Ctrl", RightControl = "Ctrl", LeftShift = "Shift", RightShift = "Shift",
+		LeftAlt = "Alt", RightAlt = "Alt",
+	}
+	local MOD_ALIASES = { ctrl = "Ctrl", control = "Ctrl", shift = "Shift", alt = "Alt" }
+	local MOD_KEYS = {
+		Ctrl = { Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl },
+		Shift = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift },
+		Alt = { Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt },
+	}
+
+	local function modDown(mod)
+		for _, code in ipairs(MOD_KEYS[mod]) do
+			if UserInputService:IsKeyDown(code) then return true end
+		end
+		return false
+	end
+
+	local function heldMods()
+		local out = {}
+		for _, mod in ipairs(MOD_ORDER) do if modDown(mod) then table.insert(out, mod) end end
+		return out
+	end
+
+	--- Turns any list of modifier names into an ordered, de-duplicated { "Ctrl", "Shift", "Alt" } subset.
+	local function normalizeMods(list, key)
+		local set = {}
+		if type(list) == "string" then list = { list } end
+		for _, m in ipairs(type(list) == "table" and list or {}) do
+			local name = Input.NormalizeKey(m)
+			local mod = MOD_OF_KEY[name] or MOD_ALIASES[name:lower()]
+			if mod then set[mod] = true end
+		end
+		if key == "None" then return {} end
+		if key and MOD_OF_KEY[key] then set[MOD_OF_KEY[key]] = nil end -- LCtrl can't need Ctrl
+		local out = {}
+		for _, mod in ipairs(MOD_ORDER) do if set[mod] then table.insert(out, mod) end end
+		return out
+	end
+
+	local function sameMods(a, b)
+		if #a ~= #b then return false end
+		for i = 1, #a do if a[i] ~= b[i] then return false end end
+		return true
+	end
+
+	--- "Ctrl+Shift+E" -> "E", { "Ctrl", "Shift" }. Plain names and EnumItems pass through.
+	local function parseKey(value)
+		local name = Input.NormalizeKey(value)
+		if #name > 1 and name:find("+", 2, true) then
+			local parts = name:split("+")
+			local key = parts[#parts]:gsub("^%s+", ""):gsub("%s+$", "")
+			table.remove(parts)
+			for i, p in ipairs(parts) do parts[i] = p:gsub("^%s+", ""):gsub("%s+$", "") end
+			return key, parts
+		end
+		return name, nil
+	end
+
+	---------------------------------------------------------------- Build
 	local function build(container, flag, opts, frameProps, parentElement)
 		local self = Element.new(Keybind, container, flag, opts, frameProps)
 		self.ParentElement = parentElement
@@ -2243,26 +2334,46 @@ return function(Lib)
 		self.Text = opts.Text or (parentElement and parentElement.Text) or flag or "keybind"
 		self.NoUI = opts.NoUI == true -- hide from the keybind list
 		self.SyncToggleState = opts.SyncToggleState ~= false
+		self.Combos = opts.Combos ~= false
+		self.Style = opts.Style or Lib.KeybindStyle
+		self.Blacklist = {}
+		for _, k in ipairs(opts.Blacklist or {}) do self.Blacklist[Input.NormalizeKey(k)] = true end
 
+		local pill = self.Style ~= "Bracket"
 		self.Button = Create("TextButton", {
-			Size = UDim2.fromOffset(0, 16), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
-				TextYAlignment = Enum.TextYAlignment.Center, TextSize = Lib.Theme.TextSize, ZIndex = 4, Parent = self.Root,
+			Size = UDim2.fromOffset(0, 16), AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = pill and 0 or 1,
+			TextYAlignment = Enum.TextYAlignment.Center, TextSize = Lib.Theme.TextSize, ZIndex = 4, Parent = self.Root,
 		})
-		Lib:Themed(self.Button, { TextColor3 = "DimText", Font = "Font" })
-		Element.Hover(self.Button, "TextColor3", "DimText", "Text")
+		Lib:Themed(self.Button, { TextColor3 = "DimText", FontFace = "FontFace", BackgroundColor3 = "Element" })
+		if pill then
+			Utility.Padding(self.Button, 0, 5, 0, 5)
+			Utility.Corner(self.Button, 4)
+			self.Stroke = Utility.Stroke(self.Button, "Outline")
+		end
 
-		self.Button.Activated:Connect(function()
-			if self.Disabled or self.Listening then return end
-			self:_listen()
+		self.Maid:Give(self.Button.MouseEnter:Connect(function() self._hover = true; self:_render() end))
+		self.Maid:Give(self.Button.MouseLeave:Connect(function() self._hover = false; self:_render() end))
+		Lib.Tooltip.Attach(self.Button, function()
+			if self.Listening then return "press a key - Esc cancels - Backspace clears" end
+			return self.Value.Mode:lower() .. " - click to rebind, right-click for options"
 		end)
-		self.Button.MouseButton2Click:Connect(function()
-			if self.Disabled then return end
+
+		self.Maid:Give(self.Button.Activated:Connect(function()
+			if self.Disabled or self.Listening then return end
+			-- the click that just bound MouseButton1 must not start listening again
+			if self._swallowClick then self._swallowClick = false return end
+			self:_listen()
+		end))
+		self.Maid:Give(self.Button.MouseButton2Click:Connect(function()
+			if self.Disabled or self.Listening then return end
 			local items = {}
 			for _, m in ipairs(Keybind.Modes) do
-				table.insert(items, { Text = m, Checked = self.Value.Mode == m, Callback = function() self:SetMode(m) end })
+				table.insert(items, { Text = m:lower(), Checked = self.Value.Mode == m, Callback = function() self:SetMode(m) end })
 			end
-			Lib.ContextMenu.Show(items, self.Button, 90)
-		end)
+			table.insert(items, { Text = "clear bind", Callback = function() self:Set({ Key = "None", Mode = self.Value.Mode }) end })
+			Lib.ContextMenu.Show(items, self.Button, 100)
+		end))
 
 		-- global key handling
 		self.Maid:Give(UserInputService.InputBegan:Connect(function(input, gp)
@@ -2271,18 +2382,23 @@ return function(Lib)
 			local key = Input.InputToKey(input)
 			if not key or key ~= self.Value.Key then return end
 			if gp and input.UserInputType == Enum.UserInputType.Keyboard and not opts.AllowGameProcessed then return end
+			for _, mod in ipairs(self.Value.Modifiers) do if not modDown(mod) then return end end
 			self.Clicked:Fire()
 			local mode = self.Value.Mode
 			if mode == "Toggle" then self:_setState(not self.State)
 			elseif mode == "Hold" then self:_setState(true) end
 		end))
 		self.Maid:Give(UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 and self._swallowClick then
+				task.defer(function() self._swallowClick = false end)
+			end
 			if self.Value.Mode ~= "Hold" then return end
 			if Input.InputToKey(input) == self.Value.Key then self:_setState(false) end
 		end))
 
-		local mode = opts.Mode or "Toggle"
-		self.Value = { Key = Input.NormalizeKey(opts.Default), Mode = mode }
+		local mode = table.find(Keybind.Modes, opts.Mode) and opts.Mode or "Toggle"
+		local key, mods = parseKey(opts.Default)
+		self.Value = { Key = key, Mode = mode, Modifiers = normalizeMods(opts.Modifiers or mods, key) }
 		self:_commit(self.Value, true)
 		self:_render()
 		if mode == "Always" then self:_setState(true, true) end
@@ -2291,8 +2407,10 @@ return function(Lib)
 		return self
 	end
 
-	--- Section:AddKeybind(flag, { Text, Default = Enum.KeyCode.E | "E" | "MouseButton2", Mode,
-	---   Callback = function(state), ChangedCallback = function(key), NoUI, Tooltip })
+	--- Section:AddKeybind(flag, { Text, Default = Enum.KeyCode.E | "E" | "MouseButton2" | "Ctrl+E",
+	---   Modifiers = { "Ctrl" }, Mode, Combos = true, Blacklist = { ... }, AllowMouse = true,
+	---   Style = "Pill" | "Bracket", Callback = function(state),
+	---   ChangedCallback = function(key, mode, modifiers), NoUI, Tooltip })
 	function Container:AddKeybind(a, b)
 		local flag, opts = Container.Args(a, b)
 		local label = self:AddLabel({ Text = opts.Text or flag, Tooltip = opts.Tooltip })
@@ -2321,46 +2439,120 @@ return function(Lib)
 		return self:_adopt(kb)
 	end
 
+	---------------------------------------------------------------- Display
+	--- Returns the readable bind, e.g. "Ctrl + E", "MB2" or "None".
+	function Keybind:GetDisplay()
+		local v = self.Value
+		if v.Key == "None" then return "None" end
+		local parts = table.clone(v.Modifiers)
+		table.insert(parts, Input.KeyName(v.Key))
+		return table.concat(parts, " + ")
+	end
+
 	function Keybind:_render()
-		if self.Listening then
-			self.Button.Text = "[...]"
-			Lib:Themed(self.Button, { TextColor3 = "Accent" })
+		if self.Destroyed then return end
+		local text, token, stroke, fill
+		if self._flash then
+			text, token, stroke, fill = "blocked", "Error", "Error", "Element"
+		elseif self.Listening then
+			local held = self._pending and heldMods() or {}
+			text = #held > 0 and (table.concat(held, " + ") .. " + ...") or "..."
+			token, stroke, fill = "Accent", "Accent", "ElementHover"
 		else
-			self.Button.Text = "[" .. Input.KeyName(self.Value.Key) .. "]"
-			Lib:Themed(self.Button, { TextColor3 = self.State and "Accent" or "DimText" })
+			text = self:GetDisplay()
+			if self.Disabled then token = "DimText"
+			elseif self.State then token = "Accent"
+			else token = self._hover and "Text" or "DimText" end
+			stroke, fill = "Outline", (self._hover and not self.Disabled) and "ElementHover" or "Element"
+		end
+		self.Button.Text = self.Stroke and text or ("[" .. text .. "]")
+		Lib:Themed(self.Button, { TextColor3 = token, BackgroundColor3 = fill })
+		if self.Stroke then Lib:Themed(self.Stroke, { Color = stroke }) end
+	end
+
+	---------------------------------------------------------------- Listening
+	function Keybind:_stopListening(keepGlobal)
+		for _, c in ipairs(self._listenConns or {}) do c:Disconnect() end
+		self._listenConns, self._listenToken, self._pending = nil, nil, nil
+		self.Listening = false
+		if not keepGlobal and Lib.ListeningKeybind == self then Lib.ListeningKeybind = nil end
+		if not self.Destroyed then
+			self.Button.TextTransparency = 0
+			self:_render()
 		end
 	end
 
-	function Keybind:_listen()
-		self.Listening = true
-		Lib.ListeningKeybind = self
+	function Keybind:_reject()
+		self._flash = true
 		self:_render()
-		local conn
-		task.defer(function()
-			if self.Destroyed or not self.Listening then return end
-			conn = UserInputService.InputBegan:Connect(function(input)
-				local key
-				if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Backspace then
-					key = "None"
-				else
-					key = Input.InputToKey(input)
-				end
-				if not key then return end
-				conn:Disconnect()
-				-- swallow the release of this key so it doesn't immediately trigger
-				task.defer(function()
-					self.Listening = false
-					if Lib.ListeningKeybind == self then Lib.ListeningKeybind = nil end
-					if self.Destroyed then return end
-					self:Set({ Key = key, Mode = self.Value.Mode })
-					self:_render()
-				end)
-			end)
-			self._listenConn = conn
-			self.Maid:Give(conn)
+		task.delay(0.45, function()
+			self._flash = nil
+			self:_render()
 		end)
 	end
 
+	function Keybind:_listen()
+		if self.Listening or self.Destroyed then return end
+		local other = Lib.ListeningKeybind
+		if other and other ~= self then other:_stopListening() end
+		Lib.Popup.CloseAll()
+		self.Listening = true
+		Lib.ListeningKeybind = self
+		local token = {}
+		local conns = {}
+		self._listenToken, self._listenConns = token, conns
+		self:_render()
+
+		-- key == nil cancels and keeps the old bind
+		local function finish(key, mods, viaClick)
+			if self._listenToken ~= token then return end
+			self:_stopListening(true)
+			if viaClick then self._swallowClick = true end
+			-- release the global lock one step later so this key press can't trigger any bind
+			task.defer(function()
+				if Lib.ListeningKeybind == self and not self.Listening then Lib.ListeningKeybind = nil end
+				if self.Destroyed or key == nil then return end
+				self:Set({ Key = key, Mode = self.Value.Mode, Modifiers = mods or {} })
+			end)
+		end
+
+		task.defer(function()
+			if self._listenToken ~= token then return end
+			table.insert(conns, UserInputService.InputBegan:Connect(function(input)
+				local code = input.KeyCode
+				if code == Enum.KeyCode.Escape then return finish(nil) end
+				if code == Enum.KeyCode.Backspace or code == Enum.KeyCode.Delete then return finish("None") end
+				local key = Input.InputToKey(input)
+				if not key then return end
+				local isMouse = key:sub(1, 11) == "MouseButton"
+				if self.Blacklist[key] or (isMouse and self.Options.AllowMouse == false) then return self:_reject() end
+				if self.Combos and MOD_OF_KEY[key] then
+					-- wait: either another key follows (combo) or the modifier is released (bind it alone)
+					self._pending = key
+					self:_render()
+					return
+				end
+				finish(key, self.Combos and heldMods() or {}, key == "MouseButton1")
+			end))
+			table.insert(conns, UserInputService.InputEnded:Connect(function(input)
+				local key = Input.InputToKey(input)
+				if key and key == self._pending then finish(key, {}) end
+			end))
+			local timeout = tonumber(Lib.KeybindTimeout) or 0
+			if timeout > 0 then task.delay(timeout, function() finish(nil) end) end
+			-- soft blink while waiting
+			task.spawn(function()
+				local dim = false
+				while self._listenToken == token and not self.Destroyed do
+					dim = not dim
+					Lib.Tween(self.Button, { TextTransparency = dim and 0.55 or 0 }, 2)
+					task.wait(0.4)
+				end
+			end)
+		end)
+	end
+
+	---------------------------------------------------------------- State / value
 	function Keybind:_setState(s, silent)
 		if self.Value.Mode == "Always" then s = true end
 		if self.Value.Mode == "Off" then s = false end
@@ -2376,24 +2568,37 @@ return function(Lib)
 		if Lib.KeybindList then Lib.KeybindList:Refresh() end
 	end
 
+	--- Accepts "E", Enum.KeyCode.E, "Ctrl+E" or { Key =, Mode =, Modifiers = }.
 	function Keybind:_set(v, silent)
-		local key, mode
-		if type(v) == "table" then key, mode = Input.NormalizeKey(v.Key or v[1]), v.Mode or v[2] or self.Value.Mode
-		else key, mode = Input.NormalizeKey(v), self.Value.Mode end
+		local key, mode, mods
+		if type(v) == "table" then
+			local parsed
+			key, parsed = parseKey(v.Key or v[1])
+			mode = v.Mode or v[2] or self.Value.Mode
+			mods = v.Modifiers or parsed
+			-- a table without modifiers keeps them only while the key stays the same
+			if mods == nil then mods = key == self.Value.Key and self.Value.Modifiers or {} end
+		else
+			key, mods = parseKey(v)
+			mode = self.Value.Mode
+		end
 		if not table.find(Keybind.Modes, mode) then mode = "Toggle" end
-		if key == self.Value.Key and mode == self.Value.Mode then return end
-		self:_commit({ Key = key, Mode = mode }, true)
+		mods = normalizeMods(mods, key)
+		if key == self.Value.Key and mode == self.Value.Mode and sameMods(mods, self.Value.Modifiers) then return end
+		self:_commit({ Key = key, Mode = mode, Modifiers = mods }, true)
 		if not silent then
-			Utility.SafeCall(self.Options.ChangedCallback, key, mode)
+			Utility.SafeCall(self.Options.ChangedCallback, key, mode, mods)
 			self.Changed:Fire(self.Value)
 		end
-		if mode == "Always" then self:_setState(true) elseif mode == "Off" then self:_setState(false) end
+		if mode == "Always" then self:_setState(true) elseif mode == "Off" or key == "None" and mode == "Hold" then self:_setState(false) end
 		self:_render()
 		if Lib.KeybindList then Lib.KeybindList:Refresh() end
 	end
 
 	--- Changes the mode ("Toggle" | "Hold" | "Always" | "Off").
-	function Keybind:SetMode(mode) return self:Set({ Key = self.Value.Key, Mode = mode }) end
+	function Keybind:SetMode(mode)
+		return self:Set({ Key = self.Value.Key, Mode = mode, Modifiers = self.Value.Modifiers })
+	end
 
 	--- Returns whether the bind is currently active.
 	function Keybind:GetState() return self.State end
@@ -2411,25 +2616,26 @@ return function(Lib)
 	end
 
 	function Keybind:_onDisabled(disabled)
-		if not disabled then return end
-		if self._listenConn then self._listenConn:Disconnect(); self._listenConn = nil end
-		self.Listening = false
-		if Lib.ListeningKeybind == self then Lib.ListeningKeybind = nil end
-		self:_setState(false)
+		if disabled then
+			self:_stopListening()
+			self:_setState(false)
+		end
 		self:_render()
 	end
 
 	function Keybind:_destroy()
-		if self._listenConn then self._listenConn:Disconnect(); self._listenConn = nil end
-		if Lib.ListeningKeybind == self then Lib.ListeningKeybind = nil end
+		self:_stopListening()
 		self.Clicked:Destroy()
 		self.StateChanged:Destroy()
 		Lib.Keybinds[self] = nil
 		if Lib.KeybindList then Lib.KeybindList:Refresh() end
 	end
 
-	function Keybind:Serialize() return { Type = "Keybind", Key = self.Value.Key, Mode = self.Value.Mode } end
-	function Keybind:Deserialize(d) self:Set({ Key = d.Key, Mode = d.Mode }) end
+	function Keybind:Serialize()
+		return { Type = "Keybind", Key = self.Value.Key, Mode = self.Value.Mode, Modifiers = self.Value.Modifiers }
+	end
+	-- configs saved before modifiers existed have no Modifiers field and load as a plain key
+	function Keybind:Deserialize(d) self:Set({ Key = d.Key, Mode = d.Mode, Modifiers = d.Modifiers or {} }) end
 
 	return Keybind
 end
@@ -2474,7 +2680,7 @@ return function(Lib)
 
 	local function smallButton(parent, text, size)
 		local b = Create("TextButton", { Size = size, Text = text, TextSize = 12, Parent = parent })
-		Lib:Themed(b, { BackgroundColor3 = "Element", TextColor3 = "Text", Font = "Font" })
+		Lib:Themed(b, { BackgroundColor3 = "Element", TextColor3 = "Text", FontFace = "FontFace" })
 		local st = Utility.Stroke(b, "Border")
 		Element.Hover(st, "Color", "Border", "Accent", b)
 		return b
@@ -2540,7 +2746,7 @@ return function(Lib)
 		local inputs = Create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 3, Parent = c })
 		local function field(pos, size, placeholder)
 			local f = Create("TextBox", { Position = pos, Size = size, PlaceholderText = placeholder, ClearTextOnFocus = false, TextSize = 12, Parent = inputs })
-			Lib:Themed(f, { BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "DimText", Font = "Font" })
+			Lib:Themed(f, { BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "DimText", FontFace = "FontFace" })
 			Utility.Stroke(f, "Border")
 			return f
 		end
@@ -3290,7 +3496,7 @@ return function(Lib)
   opts = opts or {}; local self = setmetatable({ Maid = U.Maid.new(), Changed = Lib.Signal.new(), Visible = opts.Visible ~= false, Title = title }, Widget)
   self.Root = C("Frame", { Size = opts.Size or UDim2.fromOffset(230, 120), Position = opts.Position or UDim2.fromOffset(12, 12), Visible = self.Visible, Active = true, Parent = Lib.WidgetGui })
   self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background" }); U.Stroke(self.Root, "Outline")
-  local accent = C("Frame", { Size = UDim2.new(1, 0, 0, 1), Parent = self.Root }); Lib:Themed(accent, { BackgroundColor3 = "Accent" })
+  local accent = C("Frame", { Size = UDim2.new(1, 0, 0, 1), Parent = self.Root }); Lib:Themed(accent, { BackgroundColor3 = "Accent" }); self.AccentLine = accent
 	  self.Header = U.Text({ Text = title, Position = UDim2.fromOffset(10, 1), Size = UDim2.new(1, -20, 0, 24), Parent = self.Root }, "Text")
 	  self.Holder = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 27), Size = UDim2.new(1, -20, 1, -37), Parent = self.Root })
   Lib.Input.MakeDraggable(self.Header, self.Root, function() return not self.Disabled end, self.Maid)
@@ -3354,44 +3560,152 @@ end
 end
 __factories["Windows/Watermark"] = function()
 
+--[[ latte.lol · Watermark
+	Draggable one-line overlay made of fields: accent title, then any mix of built-in
+	fields (Game, Build, User, DisplayName, FPS, Ping, Time, Date), plain text and your own
+	functions. FPS and ping turn Warning / Error coloured when they get bad.
+	Lib:CreateWatermark({ Title, Fields = { "Build", "User", "FPS", "Ping", "Time" }, Build, Game,
+	  Separator = "|", Anchor = "TopRight", Offset = Vector2.new(12, 12), UpdateRate = 0.5,
+	  ColorStats = true, Gradient = true, Draggable = true, TimeFormat = "%H:%M:%S" }) ]]
 return function(Lib)
  local RunService, Players = game:GetService("RunService"), game:GetService("Players")
- --- Creates a draggable title/game/build watermark with sampled FPS and ping.
+ local U = Lib.Utility
+ local anchors = {
+  TopLeft = { 0, 0 }, TopCenter = { 0.5, 0 }, TopRight = { 1, 0 },
+  BottomLeft = { 0, 1 }, BottomCenter = { 0.5, 1 }, BottomRight = { 1, 1 },
+ }
+ local function esc(s) return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+ local function paint(text, color) return '<font color="#' .. U.ToHex(color) .. '">' .. text .. "</font>" end
+ local function readPing()
+  local ping
+  pcall(function() ping = game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() end)
+  if type(ping) ~= "number" then pcall(function() ping = Players.LocalPlayer:GetNetworkPing() * 2000 end) end
+  return math.floor((tonumber(ping) or 0) + 0.5)
+ end
+
+ --- Creates the watermark. Returns a widget with :SetFields, :AddField, :SetField, :RemoveField,
+ --- :SetAnchor, :SetText (title) and :Refresh on top of the usual widget methods.
  function Lib:CreateWatermark(opts)
-	  opts = opts or {}; opts = table.clone(opts)
-	  local autoWidth = opts.Size == nil
-	  opts.Size = opts.Size or UDim2.fromOffset(0, 27)
+  opts = table.clone(opts or {})
+  if Lib.Watermark and not Lib.Watermark.Destroyed then Lib.Watermark:Destroy() end
+  local autoWidth = opts.Size == nil
+  opts.Size = opts.Size or UDim2.fromOffset(0, 26)
   local self = Lib.Widget.new(opts.Title or "latte.lol", opts); self.Holder:Destroy()
-	  if autoWidth then
-	   self.Root.AutomaticSize = Enum.AutomaticSize.X
-	   self.Header.Position = UDim2.fromOffset(0, 1)
-	   self.Header.Size = UDim2.new(0, 0, 1, -1)
-	   self.Header.AutomaticSize = Enum.AutomaticSize.X
-	   self.Header.TextTruncate = Enum.TextTruncate.None
-	   Lib.Utility.Padding(self.Header, 0, 10, 0, 10)
-	  else
-	   self.Header.Position = UDim2.fromOffset(10, 1)
-	   self.Header.Size = UDim2.new(1, -20, 1, -1)
-	  end
-	  local function formatLine(fps, ping)
-	   local clock = os.date("%H:%M:%S")
-	   local user = Players.LocalPlayer and Players.LocalPlayer.Name or "player"
-	   return self.Title .. (opts.Game and " | " .. tostring(opts.Game) or "") .. (opts.Build and " | " .. tostring(opts.Build) or "") .. string.format(" | %s | %d fps | %d ms | %s", user, fps, ping, clock)
-	  end
-	  self.Header.Text = formatLine(60, 0)
+  local header = self.Header
+  header.RichText = true
+  if autoWidth then
+   self.Root.AutomaticSize = Enum.AutomaticSize.X
+   header.Position = UDim2.fromOffset(0, 1)
+   header.Size = UDim2.new(0, 0, 1, -1)
+   header.AutomaticSize = Enum.AutomaticSize.X
+   header.TextTruncate = Enum.TextTruncate.None
+   U.Padding(header, 0, 10, 0, 10)
+  else
+   header.Position = UDim2.fromOffset(10, 1)
+   header.Size = UDim2.new(1, -20, 1, -1)
+  end
+  if opts.Gradient ~= false and self.AccentLine then
+   -- the line itself goes white so the gradient carries the accent colour
+   Lib:Themed(self.AccentLine, { BackgroundColor3 = function() return Color3.new(1, 1, 1) end })
+   local gradient = U.Create("UIGradient", { Parent = self.AccentLine })
+   Lib:Themed(gradient, { Color = function(t)
+    return ColorSequence.new({
+     ColorSequenceKeypoint.new(0, t.Accent),
+     ColorSequenceKeypoint.new(0.5, U.Lighten(t.Accent, 0.3)),
+     ColorSequenceKeypoint.new(1, t.Accent),
+    })
+   end })
+  end
+  if opts.Draggable == false then self.Disabled = true end
+
+  local stats = { FPS = 60, Ping = 0 }
+  local colorStats = opts.ColorStats ~= false
+  local player = Players.LocalPlayer
+  self.Stats = stats
+  self.Separator = opts.Separator or "|"
+  self.Rate = math.clamp(tonumber(opts.UpdateRate) or 0.5, 0.1, 5)
+  -- a provider is a plain value or function(stats) -> text, colour (theme token name or Color3)
+  self.Providers = {
+   Game = function() return opts.Game end,
+   Build = function() return opts.Build end,
+   User = function() return player and player.Name or "player" end,
+   DisplayName = function() return player and player.DisplayName or "player" end,
+   FPS = function(s) return s.FPS .. " fps", colorStats and (s.FPS < 30 and "Error" or s.FPS < 50 and "Warning") or nil end,
+   Ping = function(s) return s.Ping .. " ms", colorStats and (s.Ping > 200 and "Error" or s.Ping > 120 and "Warning") or nil end,
+   Time = function() return os.date(opts.TimeFormat or "%H:%M:%S") end,
+   Date = function() return os.date(opts.DateFormat or "%d.%m.%Y") end,
+  }
+  self.Fields = opts.Fields and table.clone(opts.Fields) or { "Game", "Build", "User", "FPS", "Ping", "Time" }
+
+  local dirty = true
+  local function render()
+   local theme = Lib.Theme
+   local parts = { paint(esc(self.Title), theme.Accent) }
+   for _, name in ipairs(self.Fields) do
+    local provider, text, color = self.Providers[name], nil, nil
+    if type(provider) == "function" then
+     local ok, a, b = pcall(provider, stats)
+     if ok then text, color = a, b end
+    elseif provider ~= nil then text = provider
+    else text = name end -- unknown names are shown as plain text
+    if text ~= nil and text ~= false and tostring(text) ~= "" then
+     if type(color) == "string" then color = theme[color] end
+     text = esc(text)
+     table.insert(parts, typeof(color) == "Color3" and paint(text, color) or text)
+    end
+   end
+   header.Text = table.concat(parts, paint(" " .. esc(self.Separator) .. " ", theme.DimText))
+  end
+
+  --- Redraws on the next frame (or right now when hidden).
+  function self:Refresh() dirty = true; if not self.Visible and not self.Destroyed then render() end; return self end
+  --- Replaces the shown fields, in order.
+  function self:SetFields(list) self.Fields = table.clone(list); return self:Refresh() end
+  --- Adds a field. `provider` is a value or function(stats) -> text, colour. `index` is optional.
+  function self:AddField(name, provider, index)
+   if provider ~= nil then self.Providers[name] = provider end
+   if not table.find(self.Fields, name) then
+    if index then table.insert(self.Fields, math.clamp(index, 1, #self.Fields + 1), name) else table.insert(self.Fields, name) end
+   end
+   return self:Refresh()
+  end
+  --- Changes what a field shows without moving it.
+  function self:SetField(name, provider) self.Providers[name] = provider; return self:Refresh() end
+  function self:RemoveField(name)
+   local i = table.find(self.Fields, name); if i then table.remove(self.Fields, i) end
+   return self:Refresh()
+  end
+  function self:SetText(t) self.Title = tostring(t); return self:Refresh() end
+  --- Pins the watermark to a screen corner or edge: TopLeft, TopCenter, TopRight, Bottom...
+  function self:SetAnchor(name, offset)
+   local a = anchors[name]; if not a then return self end
+   offset = offset or self.Offset or Vector2.new(12, 12); self.Offset = offset
+   local x = a[1] == 0 and offset.X or a[1] == 1 and -offset.X or 0
+   local y = a[2] == 0 and offset.Y or -offset.Y
+   self.Root.AnchorPoint = Vector2.new(a[1], a[2])
+   self.Root.Position = UDim2.new(a[1], x, a[2], y)
+   return self
+  end
+  if opts.Anchor then self:SetAnchor(opts.Anchor, opts.Offset) end
+
   local connection; local function stop() if connection then connection:Disconnect(); connection = nil end end
   function self:_visibility()
    stop(); if not self.Visible or self.Destroyed then return end
    local elapsed, frames = 0, 0
+   dirty = true
    connection = RunService.RenderStepped:Connect(function(dt)
     elapsed += dt; frames += 1
-    if elapsed < 1 then return end
-    local fps = math.floor(frames / elapsed + 0.5); frames, elapsed = 0, 0
-    local ping = 0; pcall(function() ping = math.floor(Players.LocalPlayer:GetNetworkPing() * 2000 + 0.5) end)
-	    self.Header.Text = formatLine(fps, ping)
+    if elapsed >= self.Rate then
+     stats.FPS = math.floor(frames / elapsed + 0.5); frames, elapsed = 0, 0
+     stats.Ping = readPing(); dirty = true
+    end
+    if dirty then dirty = false; render() end
    end)
   end
-  self.Maid:Give(stop); self:_visibility(); Lib.Watermark = self; return self
+  function self:_destroy() if Lib.Watermark == self then Lib.Watermark = nil end end
+  self.Maid:Give(stop)
+  self.Maid:Give(Lib.ThemeModule.Changed:Connect(function() dirty = true end))
+  render(); self:_visibility(); Lib.Watermark = self; return self
  end
  return true
 end
@@ -3399,26 +3713,65 @@ end
 end
 __factories["Windows/KeybindList"] = function()
 
+--[[ latte.lol · Keybind List
+	Compact widget that grows with its content: name and mode on the left, key on the right.
+	Lib:CreateKeybindList({ Title, Width = 220, ShowInactive, ShowMode = true, HideWhenEmpty,
+	  Position, Visible }) ]]
 return function(Lib)
+ local U, C = Lib.Utility, Lib.Utility.Create
+ local ROW, TOP = 18, 27
+ local function esc(s) return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
  --- Creates the automatically updated list of active keybinds.
  function Lib:CreateKeybindList(opts)
-  opts = opts or {}; opts = table.clone(opts); opts.Position = opts.Position or UDim2.fromOffset(12, 60); opts.Size = opts.Size or UDim2.fromOffset(230, 190)
+  opts = table.clone(opts or {}); opts.Position = opts.Position or UDim2.fromOffset(12, 60)
+  local width = opts.Width or (opts.Size and opts.Size.X.Offset) or 220
+  opts.Size = UDim2.fromOffset(width, TOP + ROW + 6)
   if self.KeybindList then self.KeybindList:Destroy() end
   local widget = Lib.Widget.new(opts.Title or "keybinds", opts)
-  widget.Container = Lib.Container.new(widget.Holder); Lib.Utility.List(widget.Holder, 0)
-  widget.List = widget.Container:AddList({ Values = {}, MaxVisible = opts.MaxVisible or 6, RowHeight = 22 })
-  function widget:Refresh()
-   if self.Destroyed then return self end
-   local rows = {}
-   for bind in pairs(Lib.Keybinds) do
-    if not bind.Destroyed and not bind.NoUI and (bind.State or opts.ShowInactive) then
-     table.insert(rows, { Value = bind.Flag or bind.Text, Text = bind.Text .. " [" .. Lib.Input.KeyName(bind.Value.Key) .. "] " .. bind.Value.Mode })
-    end
-   end
-   table.sort(rows, function(a, b) return a.Text < b.Text end); self.List:SetValues(rows); return self
+  local line = C("Frame", { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 1), Parent = widget.Root })
+  Lib:Themed(line, { BackgroundColor3 = "Outline" })
+  widget.Holder.Position = UDim2.fromOffset(10, TOP + 2)
+  widget.Holder.Size = UDim2.new(1, -20, 1, -(TOP + 6))
+  widget.Rows = {}
+  local empty = U.Text({ Text = opts.EmptyText or "nothing active", Size = UDim2.new(1, 0, 0, ROW), Visible = false, Parent = widget.Holder }, "DimText")
+  local function row(i)
+   local r = widget.Rows[i]; if r then return r end
+   r = { Root = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, (i - 1) * ROW), Size = UDim2.new(1, 0, 0, ROW), Parent = widget.Holder }) }
+   r.Name = U.Text({ RichText = true, Size = UDim2.new(1, -96, 1, 0), Parent = r.Root }, "Text")
+   r.Key = U.Text({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 92, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = r.Root }, "Accent")
+   widget.Rows[i] = r; return r
   end
+  function widget:_draw()
+   local binds = {}
+   for bind in pairs(Lib.Keybinds) do
+    if not bind.Destroyed and not bind.NoUI and (bind.State or opts.ShowInactive) then table.insert(binds, bind) end
+   end
+   table.sort(binds, function(a, b) return tostring(a.Text) < tostring(b.Text) end)
+   for i, bind in ipairs(binds) do
+    local r = row(i)
+    local mode = opts.ShowMode ~= false and (' <font transparency="0.55">' .. bind.Value.Mode:lower() .. "</font>") or ""
+    r.Name.Text = esc(bind.Text) .. mode
+    r.Key.Text = bind.GetDisplay and bind:GetDisplay() or Lib.Input.KeyName(bind.Value.Key)
+    Lib:Themed(r.Name, { TextColor3 = bind.State and "Text" or "DimText" })
+    Lib:Themed(r.Key, { TextColor3 = bind.State and "Accent" or "DimText" })
+    r.Root.Visible = true
+   end
+   for i = #binds + 1, #self.Rows do self.Rows[i].Root.Visible = false end
+   empty.Visible = #binds == 0
+   self.Count = #binds
+   self.Root.Size = UDim2.fromOffset(width, TOP + math.max(1, #binds) * ROW + 6)
+   self.Root.Visible = self.Visible and not (opts.HideWhenEmpty and #binds == 0)
+  end
+  --- Queues one redraw; many state changes in the same frame cost a single update.
+  function widget:Refresh()
+   if self.Destroyed or self._queued then return self end
+   self._queued = true
+   task.defer(function() self._queued = false; if not self.Destroyed then self:_draw() end end)
+   return self
+  end
+  function widget:_visibility() if not self.Destroyed then self:_draw() end end
   function widget:_destroy() if Lib.KeybindList == self then Lib.KeybindList = nil end end
-  Lib.KeybindList = widget; widget:Refresh(); return widget
+  Lib.KeybindList = widget; widget:_draw(); return widget
  end
  return true
 end
@@ -4553,7 +4906,7 @@ local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()
 end
 -- BUNDLE_RESOLVER: Build.lua replaces resolve with its private factory map.
-local Lib = { Version = "1.0.0", Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35 }
+local Lib = { Version = "1.1.0", Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35 }
 Lib.Utility = resolve("Utility")(Lib); Lib.Maid = Lib.Utility.Maid.new()
 Lib.Signal = resolve("Signal")(Lib); resolve("Theme")(Lib)
 Lib.Tween = resolve("Tween")(Lib); Lib.Input = resolve("Input")(Lib)

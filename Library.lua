@@ -64,6 +64,14 @@ return function(Lib)
 		if className:find("Text") or className == "TextButton" or className == "TextBox" then
 			if props == nil or (props.Font == nil and props.FontFace == nil) then
 				pcall(function() inst.FontFace = Lib.Theme.FontFace or Font.fromEnum(Lib.Theme.Font) end)
+				-- Keep following the theme font, so text made before the font finished loading is updated too.
+				if Lib.Themed then pcall(function() Lib:Themed(inst, { FontFace = "FontFace" }) end) end
+			end
+			if Lib.Theme and (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then
+				if props == nil or props.TextSize == nil or props.TextSize == Lib.Theme.TextSize then
+					inst.TextSize = Lib.Theme.TextSize
+					if Lib.Themed then pcall(function() Lib:Themed(inst, { TextSize = "TextSize" }) end) end
+				end
 			end
 		end
 		if inst:IsA("GuiObject") then
@@ -388,7 +396,7 @@ return function(Lib)
 		Error = Color3.fromRGB(222, 92, 84),
 		Font = Enum.Font.Code,
 		FontFace = Font.fromEnum(Enum.Font.Code),
-		TextSize = 11,                                  -- 11px = 8.25pt
+		TextSize = 12,                                  -- base size; Library.FontSize changes it
 		TextShadow = true,                              -- 1px black text shadow; set false before creating UI to disable
 		-- Design & background customization tokens
 		WindowTransparency = 0,
@@ -619,6 +627,52 @@ return function(Lib)
 		["SGK075"] = "SGK075.ttf",
 		["Teachers Pet"] = "teachers-pet.ttf",
 	}
+	-- Size correction per font, measured from the font files so every font shows letters
+	-- about as tall as Windows XP Tahoma does at the same Library.FontSize.
+	Theme.FontScales = {
+		["Basis33"] = 1.23,
+		["Comfortaa"] = 0.9,
+		["Figtree Medium"] = 1.08,
+		["Figtree SemiBold"] = 1.08,
+		["Google Sans Flex"] = 1.1,
+		["Hanken Grotesk"] = 1.18,
+		["Inter"] = 1.03,
+		["Inter Bold"] = 1.03,
+		["Inter Medium"] = 1.03,
+		["Inter SemiBold"] = 1.03,
+		["Lato Bold"] = 1.05,
+		["Lexend Medium"] = 1.1,
+		["Lucida Console"] = 0.93,
+		["Medodica"] = 1.23,
+		["Minecraft"] = 1.08,
+		["Minecraftia"] = 0.99,
+		["Monaco"] = 0.9,
+		["NDS12"] = 0.86,
+		["Open Sans PX"] = 1.08,
+		["Outfit Medium"] = 1.15,
+		["Pixel Arial"] = 0.85,
+		["Pixel Operator"] = 1.08,
+		["Poppins Medium"] = 1.21,
+		["Proggy OTF"] = 1.23,
+		["Proggy Square"] = 0.85,
+		["Proggy Tiny"] = 0.9,
+		["Prompt"] = 1.3,
+		["Prompt Medium"] = 1.3,
+		["Reactor7"] = 0.92,
+		["Roboto Mono"] = 1.15,
+		["SGK075"] = 1.3,
+		["Smallest Pixel-7"] = 1.08,
+		["Tahoma"] = 1.02,
+		["Tahoma Bold"] = 1.02,
+		["Teachers Pet"] = 1.22,
+		["Verdana"] = 1.03,
+		["Verdana Bold"] = 1.03,
+	}
+	local function fontSize(name)
+		local base = tonumber(Lib.FontSize) or 12
+		return math.clamp(math.floor(base * (Theme.FontScales[name] or 1) + 0.5), base - 2, base + 3)
+	end
+	Theme.FontSizeFor = fontSize
 	Theme.CustomFontNames = { "Default (Code)" }
 	do
 		local names = {}
@@ -629,34 +683,53 @@ return function(Lib)
 
 	--- Downloads (if needed) and applies a custom font from sametexe001/luas.
 	function Lib:SetCustomFont(name, silent)
+		local previous = Lib.FontName
 		Lib.FontName = name or "Default (Code)"
 		if not name or name == "Default (Code)" then
-			Lib:SetTheme({ Font = Enum.Font.Code, FontFace = Font.fromEnum(Enum.Font.Code) })
+			Lib:SetTheme({ Font = Enum.Font.Code, FontFace = Font.fromEnum(Enum.Font.Code), TextSize = fontSize("Default (Code)") })
 			return true
 		end
 		local file = Theme.CustomFonts[name]
-		if not file then return false end
+		if not file then Lib.FontName = previous; return false end
 		local ok, err = pcall(function()
-			assert(type(getcustomasset) == "function" and type(writefile) == "function", "executor has no custom asset support")
+			local getAsset = (type(getcustomasset) == "function" and getcustomasset) or (type(getsynasset) == "function" and getsynasset) or nil
+			assert(getAsset and type(writefile) == "function", "executor has no custom asset support")
 			local HttpService = game:GetService("HttpService")
 			if isfolder and makefolder then
 				if not isfolder("latte-ui") then makefolder("latte-ui") end
 				if not isfolder("latte-ui/fonts") then makefolder("latte-ui/fonts") end
 			end
 			local fontPath = "latte-ui/fonts/" .. file
-			if not (isfile and isfile(fontPath)) then
-				local data = game:HttpGet("https://raw.githubusercontent.com/sametexe001/luas/main/fonts/" .. file)
+			-- A real font file is far larger than an error page; a broken or half-written cache is downloaded again.
+			local function valid(data) return type(data) == "string" and #data > 2000 and data:sub(1, 3) ~= "404" and data:sub(1, 1) ~= "<" end
+			local cached = false
+			if type(isfile) == "function" and type(readfile) == "function" then
+				pcall(function() cached = isfile(fontPath) and valid(readfile(fontPath)) end)
+			end
+			if not cached then
+				local data
+				for attempt = 1, 3 do
+					local got, body = pcall(function() return game:HttpGet("https://raw.githubusercontent.com/sametexe001/luas/main/fonts/" .. file) end)
+					if got and valid(body) then data = body; break end
+					task.wait(0.4 * attempt)
+				end
+				assert(data, "could not download " .. file)
 				writefile(fontPath, data)
 			end
 			local jsonPath = "latte-ui/fonts/" .. name:gsub("[^%w%-_]", "_") .. ".json"
 			-- Rewritten on every load: the asset id from getcustomasset can change between sessions.
 			writefile(jsonPath, HttpService:JSONEncode({
 				name = name,
-				faces = { { name = "Regular", weight = 400, style = "normal", assetId = getcustomasset(fontPath) } },
+				faces = { { name = "Regular", weight = 400, style = "normal", assetId = getAsset(fontPath) } },
 			}))
-			Lib:SetTheme({ FontFace = Font.new(getcustomasset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal) })
+			local face = Font.new(getAsset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+			Lib:SetTheme({ FontFace = face, TextSize = fontSize(name) })
 		end)
-		if not ok then Lib.FontName = "Default (Code)" end
+		if not ok then
+			-- Keep the font that was showing; with none yet, use the built-in one at the base size.
+			Lib.FontName = previous or "Default (Code)"
+			if not previous then pcall(function() Lib:SetTheme({ TextSize = fontSize("Default (Code)") }) end) end
+		end
 		if not ok and Lib.Notify and not silent then
 			Lib:Notify("Font load failed: " .. tostring(err), 3)
 		end
@@ -6026,7 +6099,7 @@ local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()
 end
 -- BUNDLE_RESOLVER: Build.lua replaces resolve with its private factory map.
-local Lib = { Version = "1.3.0", Inset = 1, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Verdana" }
+local Lib = { Version = "1.3.1", Inset = 1, FontSize = 12, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
 Lib.Utility = resolve("Utility")(Lib); Lib.Maid = Lib.Utility.Maid.new()
 Lib.Signal = resolve("Signal")(Lib); resolve("Theme")(Lib)
 Lib.Tween = resolve("Tween")(Lib); Lib.Input = resolve("Input")(Lib)

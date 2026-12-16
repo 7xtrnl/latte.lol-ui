@@ -695,43 +695,109 @@ return function(Lib)
 			local getAsset = (type(getcustomasset) == "function" and getcustomasset) or (type(getsynasset) == "function" and getsynasset) or nil
 			assert(getAsset and type(writefile) == "function", "executor has no custom asset support")
 			local HttpService = game:GetService("HttpService")
-			if isfolder and makefolder then
-				if not isfolder("latte-ui") then makefolder("latte-ui") end
-				if not isfolder("latte-ui/fonts") then makefolder("latte-ui/fonts") end
+			-- A real font file starts with one of these four-byte marks. Some PC executors hand back
+			-- cut-off or re-encoded data from game:HttpGet, which this catches.
+			local function valid(data)
+				if type(data) ~= "string" or #data < 2000 then return false end
+				local head = data:sub(1, 4)
+				return head == "\0\1\0\0" or head == "OTTO" or head == "true" or head == "ttcf"
 			end
-			local fontPath = "latte-ui/fonts/" .. file
-			-- A real font file is far larger than an error page; a broken or half-written cache is downloaded again.
-			local function valid(data) return type(data) == "string" and #data > 2000 and data:sub(1, 3) ~= "404" and data:sub(1, 1) ~= "<" end
-			local cached = false
-			if type(isfile) == "function" and type(readfile) == "function" then
-				pcall(function() cached = isfile(fontPath) and valid(readfile(fontPath)) end)
-			end
-			if not cached then
-				local data
-				for attempt = 1, 3 do
-					local got, body = pcall(function() return game:HttpGet("https://raw.githubusercontent.com/sametexe001/luas/main/fonts/" .. file) end)
-					if got and valid(body) then data = body; break end
+			local url = "https://raw.githubusercontent.com/sametexe001/luas/main/fonts/" .. file
+			local function download()
+				local req = (type(request) == "function" and request) or (type(http_request) == "function" and http_request)
+					or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+					or (type(http) == "table" and type(http.request) == "function" and http.request) or nil
+				local ways = {
+					function() return game:HttpGet(url) end,
+					function() local r = req and req({ Url = url, Method = "GET" }); return r and r.Body end,
+					function() return game:HttpGet(url, true) end,
+				}
+				for attempt = 1, 2 do
+					for _, way in ipairs(ways) do
+						local got, body = pcall(way)
+						if got and valid(body) then return body end
+					end
 					task.wait(0.4 * attempt)
 				end
-				assert(data, "could not download " .. file)
-				writefile(fontPath, data)
+				error("could not download " .. file .. " (the download came back empty or damaged)")
 			end
-			local jsonPath = "latte-ui/fonts/" .. name:gsub("[^%w%-_]", "_") .. ".json"
-			-- Rewritten on every load: the asset id from getcustomasset can change between sessions.
-			writefile(jsonPath, HttpService:JSONEncode({
-				name = name,
-				faces = { { name = "Regular", weight = 400, style = "normal", assetId = getAsset(fontPath) } },
-			}))
-			local face = Font.new(getAsset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-			Lib:SetTheme({ FontFace = face, TextSize = fontSize(name) })
+			local safe = name:gsub("[^%w]", ""):lower()
+			-- Two file layouts: the folder one, then flat lower-case names in the executor's
+			-- workspace for executors whose getcustomasset fails on folders or odd file names.
+			local layouts = {
+				{ dir = "latte-ui/fonts", font = "latte-ui/fonts/" .. file, family = "latte-ui/fonts/" .. name:gsub("[^%w%-_]", "_") .. ".json" },
+				{ font = "latteui_" .. safe .. ".ttf", family = "latteui_" .. safe .. ".font" },
+			}
+			local data
+			local function build(layout)
+				if layout.dir and isfolder and makefolder then
+					if not isfolder("latte-ui") then makefolder("latte-ui") end
+					if not isfolder(layout.dir) then makefolder(layout.dir) end
+				end
+				local cached = false
+				if type(isfile) == "function" and type(readfile) == "function" then
+					pcall(function() cached = isfile(layout.font) and valid(readfile(layout.font)) end)
+				end
+				if not cached then
+					data = data or download()
+					writefile(layout.font, data)
+				end
+				local id = getAsset(layout.font)
+				assert(type(id) == "string" and #id > 0, "getcustomasset returned nothing for " .. layout.font)
+				-- Rewritten on every load: the asset id from getcustomasset can change between sessions.
+				writefile(layout.family, HttpService:JSONEncode({
+					name = name,
+					faces = { { name = "Regular", weight = 400, style = "normal", assetId = id } },
+				}))
+				local fid = getAsset(layout.family)
+				assert(type(fid) == "string" and #fid > 0, "getcustomasset returned nothing for " .. layout.family)
+				return Font.new(fid, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+			end
+			-- true = Roblox measured text with the font, false = Roblox refused it, nil = no answer in time.
+			local function loads(face)
+				local state, why = nil, nil
+				task.spawn(function()
+					local okp, e = pcall(function()
+						local params = Instance.new("GetTextBoundsParams")
+						params.Text = "latte"; params.Font = face; params.Size = 12; params.Width = 1000
+						return game:GetService("TextService"):GetTextBoundsAsync(params)
+					end)
+					state, why = okp, e
+				end)
+				local t = os.clock()
+				while state == nil and os.clock() - t < 3 do task.wait() end
+				return state, why
+			end
+			local chosen, firstFace, problems = nil, nil, {}
+			for i, layout in ipairs(layouts) do
+				local built, face = pcall(build, layout)
+				if built then
+					firstFace = firstFace or face
+					local state, why = loads(face)
+					if state ~= false then chosen = face; break end
+					table.insert(problems, "layout " .. i .. ": " .. tostring(why))
+				else
+					table.insert(problems, "layout " .. i .. ": " .. tostring(face))
+				end
+			end
+			Lib.FontError = (#problems > 0) and table.concat(problems, " | ") or nil
+			if not chosen then
+				-- Nothing could be confirmed. Still apply a font that was built, as earlier versions did.
+				assert(firstFace, Lib.FontError or "font could not be prepared")
+				chosen = firstFace
+				if Lib.Notify then pcall(function() Lib:Notify("Font may not show: " .. tostring(Lib.FontError), 6) end) end
+			end
+			Lib:SetTheme({ FontFace = chosen, TextSize = fontSize(name) })
 		end)
 		if not ok then
 			-- Keep the font that was showing; with none yet, use the built-in one at the base size.
 			Lib.FontName = previous or "Default (Code)"
 			if not previous then pcall(function() Lib:SetTheme({ TextSize = fontSize("Default (Code)") }) end) end
 		end
-		if not ok and Lib.Notify and not silent then
-			Lib:Notify("Font load failed: " .. tostring(err), 3)
+		if not ok then
+			Lib.FontError = tostring(err)
+			-- Shown even for the starting font, so a failed load says why instead of silently looking different.
+			if Lib.Notify then pcall(function() Lib:Notify("Font load failed: " .. tostring(err), silent and 6 or 3) end) end
 		end
 		return ok
 	end
@@ -6099,7 +6165,7 @@ local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()
 end
 -- BUNDLE_RESOLVER: Build.lua replaces resolve with its private factory map.
-local Lib = { Version = "1.3.1", Inset = 1, FontSize = 12, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
+local Lib = { Version = "1.3.2", Inset = 1, FontSize = 12, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
 Lib.Utility = resolve("Utility")(Lib); Lib.Maid = Lib.Utility.Maid.new()
 Lib.Signal = resolve("Signal")(Lib); resolve("Theme")(Lib)
 Lib.Tween = resolve("Tween")(Lib); Lib.Input = resolve("Input")(Lib)

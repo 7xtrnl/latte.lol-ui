@@ -3903,7 +3903,33 @@ return function(Lib)
 	   if type(opts.Icon) == "string" then C("ImageLabel", { BackgroundTransparency = 1, Image = opts.Icon, Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(24, 24), Parent = self.TitleBar })
 	   else local icon = U.PixelArt(cup, { s = "DimText", f = "Text", h = "Risky", c = "Accent", a = "DimText" }, 2, self.TitleBar); icon.Position = UDim2.fromOffset(10, 4) end
   end
-	  self.TitleLabel = U.Text({ Text = self.Title, Position = UDim2.fromOffset(opts.Icon == false and 10 or 44, 0), Size = UDim2.new(1, opts.Search ~= false and -250 or -110, 1, -1), Parent = self.TitleBar }, "Accent"); U.Gradient(self.TitleLabel)
+	  self.TitleLabel = U.Text({ Text = self.Title, Position = UDim2.fromOffset(opts.Icon == false and 10 or 44, 0), Size = UDim2.new(1, opts.Search ~= false and -250 or -110, 1, -1), Parent = self.TitleBar }, "Accent")
+	  local titleGrad = U.Gradient(self.TitleLabel)
+	  if opts.AnimatedTitle ~= false then
+		  local titleClock = 0
+		  local baseX = opts.Icon == false and 10 or 44
+		  self.Maid:Give(game:GetService("RunService").RenderStepped:Connect(function(dt)
+			  if not self.Root.Visible then return end
+			  titleClock += dt
+			  local t = Lib.Theme
+			  local accent = t.Accent
+			  local accent2 = U.Accent2(t)
+			  local textCol = t.Text
+			  titleGrad.Enabled = true
+			  titleGrad.Rotation = 15
+			  titleGrad.Color = ColorSequence.new({
+				  ColorSequenceKeypoint.new(0, accent),
+				  ColorSequenceKeypoint.new(0.35, accent2),
+				  ColorSequenceKeypoint.new(0.5, textCol),
+				  ColorSequenceKeypoint.new(0.65, accent2),
+				  ColorSequenceKeypoint.new(1, accent),
+			  })
+			  local sweep = (titleClock * 0.55) % 2
+			  if sweep > 1 then sweep = 2 - sweep end
+			  titleGrad.Offset = Vector2.new(sweep * 1.4 - 0.7, 0)
+			  self.TitleLabel.Position = UDim2.fromOffset(baseX, math.sin(titleClock * 2.4) * 1.2)
+		  end))
+	  end
   local function button(text, x, callback)
 	   local b = U.Text({ Text = text, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 0), Size = UDim2.fromOffset(28, 31), TextXAlignment = Enum.TextXAlignment.Center, Parent = self.TitleBar }, "DimText", "TextButton")
    self.Maid:Give(b.Activated:Connect(callback)); Lib.Tooltip.Attach(b, text == "−" and "Minimize" or "Hide menu"); return b

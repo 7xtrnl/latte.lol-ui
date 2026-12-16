@@ -5165,15 +5165,32 @@ return function(Lib)
 			end
 			local drawn = false
 			if show then
-				local top = cam:WorldToViewportPoint(root.Position + Vector3.new(0, 2.7, 0))
-				local bottom = cam:WorldToViewportPoint(root.Position - Vector3.new(0, 3.1, 0))
-				if top.Z > 0 and bottom.Z > 0 then
-					local h = math.abs(bottom.Y - top.Y)
-					if h >= 3 then
+				local cf, size = char:GetBoundingBox()
+				local half = size * 0.5
+				local minX, minY = math.huge, math.huge
+				local maxX, maxY = -math.huge, -math.huge
+				local anyInFront = false
+				for ix = -1, 1, 2 do
+					for iy = -1, 1, 2 do
+						for iz = -1, 1, 2 do
+							local corner = cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz))
+							local p = cam:WorldToViewportPoint(corner)
+							if p.Z > 0 then
+								anyInFront = true
+								if p.X < minX then minX = p.X end
+								if p.Y < minY then minY = p.Y end
+								if p.X > maxX then maxX = p.X end
+								if p.Y > maxY then maxY = p.Y end
+							end
+						end
+					end
+				end
+				if anyInFront then
+					local w, h = maxX - minX, maxY - minY
+					if w >= 2 and h >= 3 then
 						drawn = true
-						local w = h * 0.6
-						local cx = (top.X + bottom.X) / 2
-						local x, y = math.floor(cx - w / 2), math.floor(math.min(top.Y, bottom.Y))
+						local cx = (minX + maxX) / 2
+						local x, y = math.floor(minX), math.floor(minY)
 						w, h = math.floor(w), math.floor(h)
 						layoutParts(o, s, x, y, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
 						layoutTracer(o, s, view.X / 2, view.Y, cx, y + h)

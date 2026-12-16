@@ -4958,12 +4958,40 @@ return function(Lib)
 			Enabled = false, Box = true, Name = true, HealthBar = true, Distance = false,
 			Tracer = false, Chams = false, TeamCheck = false, MaxDistance = 2000,
 			Glow = true, Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
+			GlowSize = 14, GlowOpacity = 0.65, GlowAnimation = "None", AnimationSpeed = 0.7,
+			FillStyle = "Gradient", DistanceFade = false, FadeStart = 1200, FadeEnd = 2000,
+			OffscreenArrows = false, ArrowSize = 18, ArrowMargin = 36,
+			ArrowColor = Color3.fromRGB(65, 185, 255), ArrowDistance = true,
+			ChamsStyle = "Static", ChamsOutlineColor = Color3.fromRGB(65, 185, 255),
+			ChamsOutlineTransparency = 0.15, ChamsDepthMode = "AlwaysOnTop",
 			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
 			ChamsColor = Color3.fromRGB(198, 149, 99),
 			TextColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.6,
 		},
 	}
 	Lib.ESP = ESP
+	-- Pure helpers shared by the live renderer and preview. Opacity is 0..1.
+	local function fadeOpacity(s, distance)
+		if not s.DistanceFade then return 1 end
+		local start = math.max(0, tonumber(s.FadeStart) or 1200)
+		local finish = math.max(start + 1, tonumber(s.FadeEnd) or 2000)
+		return 1 - math.clamp((distance - start) / (finish - start), 0, 1)
+	end
+	local function pulseAt(now, speed)
+		return 0.5 + 0.5 * math.sin(now * math.clamp(tonumber(speed) or 0.7, 0.05, 5) * math.pi * 2)
+	end
+	local function arrowPlacement(dx, dy, width, height, margin)
+		local length = math.sqrt(dx * dx + dy * dy)
+		if length < 0.001 then dx, dy, length = 0, 1, 1 end
+		dx, dy = dx / length, dy / length
+		local mx = math.clamp(margin, 0, math.max(0, width / 2 - 1))
+		local my = math.clamp(margin, 0, math.max(0, height / 2 - 1))
+		local reachX = math.abs(dx) > 0.001 and (width / 2 - mx) / math.abs(dx) or math.huge
+		local reachY = math.abs(dy) > 0.001 and (height / 2 - my) / math.abs(dy) or math.huge
+		local reach = math.min(reachX, reachY)
+		return width / 2 + dx * reach, height / 2 + dy * reach, (math.deg(math.atan2(dy, dx)) + 90) % 360
+	end
+	ESP.Math = { FadeOpacity = fadeOpacity, PulseAt = pulseAt, ArrowPlacement = arrowPlacement }
 	local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 	local LOW, MID, HIGH = Color3.fromRGB(235, 87, 87), Color3.fromRGB(240, 200, 90), Color3.fromRGB(110, 220, 140)
 
@@ -4976,27 +5004,6 @@ return function(Lib)
 		Lib:Themed(label, { FontFace = "FontFace" })
 		C("UIStroke", { Color = BLACK, Thickness = 1, Transparency = 0.35, LineJoinMode = Enum.LineJoinMode.Round, Parent = label })
 		return label
-	end
-	local GLOW_ASSET = "rbxassetid://18245826428"
-	local GLOW_LAYERS = {
-		{ key = "Glow5", pad = 22, transparency = 0.90, hueShift = 0.08, bright = 0.0 },
-		{ key = "Glow4", pad = 16, transparency = 0.78, hueShift = 0.06, bright = 0.08 },
-		{ key = "Glow3", pad = 11, transparency = 0.65, hueShift = 0.04, bright = 0.16 },
-		{ key = "Glow2", pad = 6,  transparency = 0.50, hueShift = 0.02, bright = 0.25 },
-		{ key = "Glow1", pad = 2,  transparency = 0.34, hueShift = 0.0,  bright = 0.38 },
-	}
-	local function shiftHue(c, delta, bright)
-		local h, s, v = c:ToHSV()
-		local nc = Color3.fromHSV((h + delta) % 1, math.clamp(s * (1 - bright * 0.25), 0, 1), math.clamp(v + (1 - v) * bright, 0, 1))
-		return nc
-	end
-	local function glowFrame(parent, transparency)
-		local img = C("ImageLabel", {
-			BackgroundTransparency = 1, Image = GLOW_ASSET, ImageColor3 = WHITE, ImageTransparency = transparency,
-			ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(21, 21, 79, 79),
-			Visible = false, Parent = parent,
-		})
-		return img, C("UIGradient", { Rotation = 90, Parent = img })
 	end
 	-- Box fill is a pre-made gradient texture (white, transparent at the top -> opaque at the bottom),
 	-- tinted with ImageColor3. Two copies (one flipped) give the two-colour gradient without UIGradient.
@@ -5032,15 +5039,24 @@ return function(Lib)
 
 	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
 	local function buildParts(parent)
-		local o = { Version = -1, Glows = {} }
-		for _, layer in ipairs(GLOW_LAYERS) do
-			local img, grad = glowFrame(parent, layer.transparency)
-			o[layer.key] = img
-			o[layer.key .. "Gradient"] = grad
-			table.insert(o.Glows, { img = img, grad = grad, pad = layer.pad, hueShift = layer.hueShift, bright = layer.bright })
-		end
+		local o = { Version = -1 }
 		o.Box = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Visible = false, Parent = parent })
 		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = o.Box })
+		-- Nested, low-opacity strokes approximate a soft halo without external textures.
+		-- These are siblings of the box: clipping fill animations never cuts off the glow.
+		o.GlowLayers = {}
+		for i = 1, 10 do
+			local frame = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
+			C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = frame })
+			local stroke = C("UIStroke", { Color = WHITE, Thickness = 2, Transparency = 1, Parent = frame })
+			local gradient = C("UIGradient", { Rotation = 90, Parent = stroke })
+			o.GlowLayers[i] = { Frame = frame, Stroke = stroke, Gradient = gradient }
+		end
+		o.FillCanvas = C("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), Parent = o.Box })
+		o.FillSolid = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = o.FillCanvas })
+		o.FillGradient = C("UIGradient", { Rotation = 90, Parent = o.FillSolid })
+		o.Scanline = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0.18, 0), Parent = o.FillCanvas })
+		o.ScanGradient = C("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }), Parent = o.Scanline })
 		o.FillBottom = fillLayer(o.Box, false) -- second colour, strongest at the feet
 		o.FillTop = fillLayer(o.Box, true)     -- first colour, strongest at the head
 		o.BoxStroke = C("UIStroke", { Color = WHITE, Thickness = 1.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = o.Box })
@@ -5056,6 +5072,10 @@ return function(Lib)
 		o.NameLabel = espText(parent, 12)
 		o.NameGradient = C("UIGradient", { Parent = o.NameLabel })
 		o.DistanceLabel = espText(parent, 11)
+		o.Arrow = C("TextLabel", { Text = "▲", Font = Enum.Font.GothamBold, TextSize = 18, TextColor3 = WHITE,
+			BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(32, 32), Visible = false, Parent = parent })
+		o.ArrowStroke = C("UIStroke", { Color = BLACK, Thickness = 1, Transparency = 0.3, Parent = o.Arrow })
+		o.ArrowLabel = espText(parent, 11)
 		return o
 	end
 	--- Pushes colours into the pieces; only does work after a setting changed.
@@ -5066,6 +5086,8 @@ return function(Lib)
 		local second = s.Gradient and (s.BoxColor2 or first) or first
 		local colors = ColorSequence.new(first, second)
 		o.BoxGradient.Color = colors; o.TracerGradient.Color = colors
+		for _, layer in ipairs(o.GlowLayers) do layer.Gradient.Color = colors end
+		o.FillGradient.Color = colors
 		local image = s.Fill and getFillImage() or ""
 		if type(s.FillImage) == "string" and s.FillImage:match("^https?://") and s.Fill then
 			task.spawn(function()
@@ -5078,31 +5100,83 @@ return function(Lib)
 		local strength = math.clamp(tonumber(s.FillTransparency) or 0.75, 0, 1)
 		o.FillBottom.ImageTransparency = strength
 		o.FillTop.ImageTransparency = math.min(1, strength + 0.12)
-		o.FillBottom.Visible = s.Fill; o.FillTop.Visible = s.Fill
-		for _, g in ipairs(o.Glows) do
-			local g1 = shiftHue(first, g.hueShift or 0, g.bright or 0)
-			local g2 = shiftHue(second, -(g.hueShift or 0), g.bright or 0)
-			g.grad.Color = ColorSequence.new(g1, g2)
-		end
+		o.FillBottom.Visible = s.Fill and (s.FillStyle or "Gradient") == "Gradient"; o.FillTop.Visible = o.FillBottom.Visible
 		o.NameGradient.Color = s.Gradient and ColorSequence.new(WHITE:Lerp(first, 0.35), WHITE:Lerp(second, 0.75)) or ColorSequence.new(s.TextColor)
 		o.Box.BackgroundTransparency = 1
-		o.HealthGlow.Enabled = s.Glow == true
+		o.HealthGlow.Enabled = false
 		o.DistanceLabel.TextColor3 = s.TextColor; o.DistanceLabel.TextTransparency = 0.25
+	end
+	local function chamsAppearance(s, now, distance)
+		local color = s.ChamsColor
+		local opacity = 1 - math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
+		if s.ChamsStyle == "Rainbow" then
+			color = Color3.fromHSV((now * math.clamp(tonumber(s.AnimationSpeed) or 0.7, 0.05, 5) * 0.2) % 1, 0.75, 1)
+		elseif s.ChamsStyle == "Breathe" then
+			opacity *= 0.35 + 0.65 * pulseAt(now, s.AnimationSpeed)
+		elseif s.ChamsStyle == "Color shift" then
+			color = color:Lerp(s.ChamsOutlineColor or color, pulseAt(now, s.AnimationSpeed))
+		end
+		local outline = s.ChamsOutlineColor or color
+		local outlineOpacity = 1 - math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.15, 0, 1)
+		if s.ChamsStyle == "Outline only" then opacity = 0 end
+		local alpha = fadeOpacity(s, distance)
+		return color, 1 - opacity * alpha, outline, 1 - outlineOpacity * alpha
+	end
+	local function animateParts(o, s, x, y, w, h, distance)
+		local now = os.clock()
+		local alpha = fadeOpacity(s, distance)
+		local glow = math.clamp(tonumber(s.GlowOpacity) or 0.65, 0, 1)
+		if s.GlowAnimation == "Pulse" then glow *= 0.4 + 0.6 * pulseAt(now, s.AnimationSpeed) end
+		o.BoxStroke.Transparency = 1 - alpha
+		local spread = math.clamp(tonumber(s.GlowSize) or 14, 2, 40)
+		for i, layer in ipairs(o.GlowLayers) do
+			local t = i / #o.GlowLayers
+			local pad = spread * t
+			layer.Frame.Visible = s.Box and s.Glow and alpha > 0
+			layer.Frame.Position = UDim2.fromOffset(x - pad, y - pad)
+			layer.Frame.Size = UDim2.fromOffset(w + pad * 2, h + pad * 2)
+			layer.Stroke.Thickness = spread / #o.GlowLayers + 1
+			layer.Stroke.Transparency = 1 - (1 - t) ^ 1.7 * glow * alpha * 0.42
+			layer.Gradient.Rotation = s.GlowAnimation == "Rotate" and (now * (tonumber(s.AnimationSpeed) or 0.7) * 90) % 360 or 90
+		end
+		local style = s.FillStyle or "Gradient"
+		local fillOpacity = (1 - math.clamp(tonumber(s.FillTransparency) or 0.75, 0, 1)) * alpha
+		o.FillBottom.ImageTransparency = 1 - fillOpacity
+		o.FillTop.ImageTransparency = 1 - math.max(0, fillOpacity - 0.12 * alpha)
+		o.FillSolid.Visible = s.Fill and style ~= "Gradient"
+		o.FillGradient.Enabled = style ~= "Solid"
+		if style == "Pulse" then fillOpacity *= 0.25 + 0.75 * pulseAt(now, s.AnimationSpeed) end
+		o.FillSolid.BackgroundColor3 = s.BoxColor
+		o.FillSolid.BackgroundTransparency = 1 - fillOpacity
+		if style == "Rainbow" then
+			local hue = (now * (tonumber(s.AnimationSpeed) or 0.7) * 0.2) % 1
+			o.FillSolid.BackgroundColor3 = WHITE
+			o.FillGradient.Color = ColorSequence.new(Color3.fromHSV(hue, 0.7, 1), Color3.fromHSV((hue + 0.18) % 1, 0.7, 1))
+		else
+			o.FillSolid.BackgroundColor3 = style == "Solid" and s.BoxColor or WHITE
+		end
+		o.Scanline.Visible = s.Fill and style == "Scanline"
+		o.Scanline.BackgroundColor3 = s.BoxColor2 or s.BoxColor
+		o.Scanline.BackgroundTransparency = 1 - math.min(1, fillOpacity * 2)
+		o.Scanline.Position = UDim2.fromScale(0, (now * (tonumber(s.AnimationSpeed) or 0.7)) % 1.18 - 0.18)
+		o.HealthBack.BackgroundTransparency = 1 - 0.65 * alpha
+		o.HealthFill.BackgroundTransparency = 1 - alpha
+		o.HealthGlow.Enabled = s.Glow and s.HealthBar
+		o.HealthGlow.Transparency = 1 - 0.2 * glow * alpha
+		o.Tracer.BackgroundTransparency = 1 - alpha
+		for _, label in ipairs({ o.NameLabel, o.DistanceLabel }) do
+			label.TextTransparency = 1 - alpha * (label == o.DistanceLabel and 0.75 or 1)
+			for _, child in ipairs(label:GetChildren()) do
+				if child:IsA("UIStroke") then child.Transparency = 1 - 0.65 * alpha end
+			end
+		end
 	end
 	--- Lays the pieces out around a screen rectangle (x, y = top-left corner in pixels).
 	local function layoutParts(o, s, x, y, w, h, name, health, distance)
 		applyStyle(o, s)
-		local glow = s.Box and s.Glow == true
 		o.Box.Visible = s.Box
-		for _, g in ipairs(o.Glows) do g.img.Visible = glow end
 		if s.Box then
 			o.Box.Position = UDim2.fromOffset(x, y); o.Box.Size = UDim2.fromOffset(w, h)
-			if glow then
-				for _, g in ipairs(o.Glows) do
-					g.img.Position = UDim2.fromOffset(x - g.pad, y - g.pad)
-					g.img.Size = UDim2.fromOffset(w + g.pad * 2, h + g.pad * 2)
-				end
-			end
 		end
 		o.HealthBack.Visible = s.HealthBar
 		if s.HealthBar then
@@ -5134,8 +5208,36 @@ return function(Lib)
 	end
 	local function hideParts(o)
 		o.Box.Visible = false; o.HealthBack.Visible = false
-		for _, g in ipairs(o.Glows) do g.img.Visible = false end
 		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false
+		o.Arrow.Visible = false; o.ArrowLabel.Visible = false
+		for _, layer in ipairs(o.GlowLayers) do layer.Frame.Visible = false end
+	end
+
+	local function drawArrow(o, s, cam, position, distance)
+		if not s.OffscreenArrows then return end
+		local view = cam.ViewportSize
+		local projected = cam:WorldToViewportPoint(position)
+		local dx, dy = projected.X - view.X / 2, projected.Y - view.Y / 2
+		if projected.Z <= 0 then dx, dy = -dx, -dy end
+		local size = math.clamp(tonumber(s.ArrowSize) or 18, 8, 36)
+		local margin = math.max(size + 18, tonumber(s.ArrowMargin) or 36)
+		local x, y, rotation = arrowPlacement(dx, dy, view.X, view.Y, margin)
+		local alpha = fadeOpacity(s, distance)
+		o.Arrow.Visible = alpha > 0
+		o.Arrow.Position = UDim2.fromOffset(x, y); o.Arrow.Rotation = rotation
+		o.Arrow.TextSize = size; o.Arrow.TextColor3 = s.ArrowColor or s.BoxColor
+		o.Arrow.TextTransparency = 1 - alpha; o.ArrowStroke.Transparency = 1 - 0.7 * alpha
+		o.ArrowLabel.Visible = s.ArrowDistance and alpha > 0
+		o.ArrowLabel.Text = tostring(math.floor(distance + 0.5)) .. "m"
+		-- Offset inward, not past the viewport edge; label remains upright.
+		local ux, uy = x - view.X / 2, y - view.Y / 2
+		local length = math.max(1, math.sqrt(ux * ux + uy * uy))
+		o.ArrowLabel.Position = UDim2.fromOffset(x - ux / length * 30, y - uy / length * 30 - 7)
+		o.ArrowLabel.Size = UDim2.fromOffset(60, 14)
+		o.ArrowLabel.TextTransparency = 1 - alpha
+		for _, child in ipairs(o.ArrowLabel:GetChildren()) do
+			if child:IsA("UIStroke") then child.Transparency = 1 - 0.65 * alpha end
+		end
 	end
 
 	local function rebuildParts(o)
@@ -5197,7 +5299,10 @@ return function(Lib)
 		end
 		wasActive = true
 		local cam = workspace.CurrentCamera
-		if not cam then return end
+		if not cam then
+			for _, o in pairs(ESP.Objects) do hideParts(o); o.Highlight.Enabled = false; o.Highlight.Adornee = nil end
+			return
+		end
 		local view = cam.ViewportSize
 		local vw, vh = view.X, view.Y
 		local camPos = cam.CFrame.Position
@@ -5226,10 +5331,12 @@ return function(Lib)
 			o.Highlight.Enabled = chams
 			o.Highlight.Adornee = chams and char or nil
 			if chams then
-				o.Highlight.FillColor = s.ChamsColor
-				o.Highlight.OutlineColor = s.Glow and WHITE:Lerp(s.ChamsColor, 0.6) or s.ChamsColor
-				o.Highlight.FillTransparency = math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
+				local color, transparency, outline, outlineTransparency = chamsAppearance(s, os.clock(), distance)
+				o.Highlight.FillColor = color; o.Highlight.FillTransparency = transparency
+				o.Highlight.OutlineColor = outline; o.Highlight.OutlineTransparency = outlineTransparency
+				o.Highlight.DepthMode = s.ChamsDepthMode == "Occluded" and Enum.HighlightDepthMode.Occluded or Enum.HighlightDepthMode.AlwaysOnTop
 			end
+			o.Arrow.Visible = false; o.ArrowLabel.Visible = false
 			local drawn = false
 			if show then
 				if o.Dirty then rebuildParts(o) end
@@ -5275,9 +5382,13 @@ return function(Lib)
 					local w, h = x1 - x0, y1 - y0
 					layoutParts(o, s, x0, y0, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
 					layoutTracer(o, s, vw / 2, vh, (x0 + x1) / 2, y1)
+					animateParts(o, s, x0, y0, w, h, distance)
 				end
 			end
-			if not drawn then hideParts(o) end
+			if not drawn then
+				hideParts(o)
+				if show then drawArrow(o, s, cam, char:GetPivot().Position, distance) end
+			end
 		end
 	end
 
@@ -5409,8 +5520,9 @@ return function(Lib)
 			empty.Visible = model == nil
 			chamsViewport.Visible = s.Chams == true and chamsModel ~= nil
 			if chamsViewport.Visible then
-				chamsViewport.ImageColor3 = s.ChamsColor
-				chamsViewport.ImageTransparency = math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
+				local color, transparency = chamsAppearance(s, os.clock(), 25)
+				chamsViewport.ImageColor3 = color
+				chamsViewport.ImageTransparency = transparency
 			end
 			if not model or not modelSize then hideParts(parts); return end
 			local area = overlay.AbsoluteSize
@@ -5446,6 +5558,7 @@ return function(Lib)
 			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
 			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25)
 			layoutTracer(parts, s, area.X / 2, area.Y, cx, y + h)
+			animateParts(parts, s, x, y, w, h, 25)
 		end
 
 		--- Takes a fresh copy of the character (or opts.Model) and redraws.

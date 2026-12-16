@@ -4977,16 +4977,23 @@ return function(Lib)
 		C("UIStroke", { Color = BLACK, Thickness = 1, Transparency = 0.35, LineJoinMode = Enum.LineJoinMode.Round, Parent = label })
 		return label
 	end
-	local GLOW_ASSET = "rbxassetid://5028857084"
+	local GLOW_ASSET = "rbxassetid://18245826428"
 	local GLOW_LAYERS = {
-		{ key = "Glow3", pad = 16, transparency = 0.92 },
-		{ key = "Glow2", pad = 10, transparency = 0.82 },
-		{ key = "Glow1", pad = 5, transparency = 0.68 },
+		{ key = "Glow5", pad = 22, transparency = 0.90, hueShift = 0.08, bright = 0.0 },
+		{ key = "Glow4", pad = 16, transparency = 0.78, hueShift = 0.06, bright = 0.08 },
+		{ key = "Glow3", pad = 11, transparency = 0.65, hueShift = 0.04, bright = 0.16 },
+		{ key = "Glow2", pad = 6,  transparency = 0.50, hueShift = 0.02, bright = 0.25 },
+		{ key = "Glow1", pad = 2,  transparency = 0.34, hueShift = 0.0,  bright = 0.38 },
 	}
+	local function shiftHue(c, delta, bright)
+		local h, s, v = c:ToHSV()
+		local nc = Color3.fromHSV((h + delta) % 1, math.clamp(s * (1 - bright * 0.25), 0, 1), math.clamp(v + (1 - v) * bright, 0, 1))
+		return nc
+	end
 	local function glowFrame(parent, transparency)
 		local img = C("ImageLabel", {
 			BackgroundTransparency = 1, Image = GLOW_ASSET, ImageColor3 = WHITE, ImageTransparency = transparency,
-			ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(24, 24, 276, 276),
+			ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(21, 21, 79, 79),
 			Visible = false, Parent = parent,
 		})
 		return img, C("UIGradient", { Rotation = 90, Parent = img })
@@ -5030,7 +5037,7 @@ return function(Lib)
 			local img, grad = glowFrame(parent, layer.transparency)
 			o[layer.key] = img
 			o[layer.key .. "Gradient"] = grad
-			table.insert(o.Glows, { img = img, grad = grad, pad = layer.pad })
+			table.insert(o.Glows, { img = img, grad = grad, pad = layer.pad, hueShift = layer.hueShift, bright = layer.bright })
 		end
 		o.Box = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Visible = false, Parent = parent })
 		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = o.Box })
@@ -5072,7 +5079,11 @@ return function(Lib)
 		o.FillBottom.ImageTransparency = strength
 		o.FillTop.ImageTransparency = math.min(1, strength + 0.12)
 		o.FillBottom.Visible = s.Fill; o.FillTop.Visible = s.Fill
-		for _, g in ipairs(o.Glows) do g.grad.Color = colors end
+		for _, g in ipairs(o.Glows) do
+			local g1 = shiftHue(first, g.hueShift or 0, g.bright or 0)
+			local g2 = shiftHue(second, -(g.hueShift or 0), g.bright or 0)
+			g.grad.Color = ColorSequence.new(g1, g2)
+		end
 		o.NameGradient.Color = s.Gradient and ColorSequence.new(WHITE:Lerp(first, 0.35), WHITE:Lerp(second, 0.75)) or ColorSequence.new(s.TextColor)
 		o.Box.BackgroundTransparency = 1
 		o.HealthGlow.Enabled = s.Glow == true
@@ -5376,20 +5387,17 @@ return function(Lib)
 			end
 			footer.Text = (#on > 0 and table.concat(on, "  ·  ") or "nothing enabled") .. '  <font transparency="0.5">· drag to rotate</font>'
 		end
-		local halos = {}
-		for i, scale in ipairs({ 0.95, 0.7, 0.45 }) do
-			local halo = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(scale, scale), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 0.94, Parent = stage })
-			C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = halo })
-			halos[i] = halo
-		end
 		local viewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Ambient = Color3.fromRGB(190, 190, 190), LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = stage })
 		local camera = C("Camera", { Parent = viewport }); viewport.CurrentCamera = camera
 		local world = C("WorldModel", { Parent = viewport })
+		local chamsViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
+		chamsViewport.CurrentCamera = camera
+		local chamsWorld = C("WorldModel", { Parent = chamsViewport })
 		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = stage })
 		local parts = buildParts(overlay)
 		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = overlay }, "DimText")
 
-		local model, center, front, distance, modelSize
+		local model, chamsModel, center, front, distance, modelSize
 		local angle, rotating, clock = 0, false, 0
 		local lastChams, lastChamsColor = nil, nil
 
@@ -5399,8 +5407,11 @@ return function(Lib)
 			updateFooter(s)
 			floor.Visible = model ~= nil
 			empty.Visible = model == nil
-			viewport.ImageColor3 = s.Chams and WHITE:Lerp(s.ChamsColor, 1 - math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)) or WHITE
-			for _, halo in ipairs(halos) do halo.Visible = s.Glow == true and model ~= nil; halo.BackgroundColor3 = s.Gradient and s.BoxColor:Lerp(s.BoxColor2 or s.BoxColor, 0.5) or s.BoxColor end
+			chamsViewport.Visible = s.Chams == true and chamsModel ~= nil
+			if chamsViewport.Visible then
+				chamsViewport.ImageColor3 = s.ChamsColor
+				chamsViewport.ImageTransparency = math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
+			end
 			if not model or not modelSize then hideParts(parts); return end
 			local area = overlay.AbsoluteSize
 			local vs = camera.ViewportSize
@@ -5441,6 +5452,7 @@ return function(Lib)
 		function self:Refresh()
 			if self.Destroyed then return self end
 			if model then model:Destroy(); model = nil end
+			if chamsModel then chamsModel:Destroy(); chamsModel = nil end
 			local source = opts.Model or (LocalPlayer and LocalPlayer.Character)
 			local s = ESP.Settings
 			pcall(function()
@@ -5454,6 +5466,16 @@ return function(Lib)
 					if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy() end
 				end
 				clone.Parent = world
+				local chamsClone = clone:Clone()
+				for _, d in ipairs(chamsClone:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Color = WHITE; d.Material = Enum.Material.SmoothPlastic
+						if d:IsA("MeshPart") then d.TextureID = "" end
+					elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") then d:Destroy()
+					elseif d:IsA("SpecialMesh") then d.TextureId = "" end
+				end
+				chamsClone.Parent = chamsWorld
+				chamsModel = chamsClone
 				local cf, size
 				if clone:IsA("Model") then cf, size = clone:GetBoundingBox() else cf, size = clone.CFrame, clone.Size end
 				local root = clone:IsA("Model") and clone:FindFirstChild("HumanoidRootPart")

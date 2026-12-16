@@ -4405,10 +4405,26 @@ return function(Lib)
   }
   self.Fields = opts.Fields and table.clone(opts.Fields) or { "Game", "Build", "User", "FPS", "Ping", "Time" }
 
-  local dirty = true
+  local dirty, animClock = true, 0
+  local animatedTitle = opts.AnimatedTitle ~= false
+  local function paintAnimatedTitle(text, theme)
+   local s = tostring(text)
+   if not animatedTitle or #s == 0 then return paint(esc(s), theme.Accent) end
+   local accent, accent2, textCol = theme.Accent, U.Accent2(theme), theme.Text
+   local out = table.create(#s)
+   local len = math.max(1, #s)
+   for i = 1, #s do
+    local ch = s:sub(i, i)
+    local phase = (animClock * 1.6 - (i - 1) / len * 1.2) % 2
+    if phase > 1 then phase = 2 - phase end
+    local col = phase < 0.5 and accent:Lerp(accent2, phase * 2) or accent2:Lerp(textCol, (phase - 0.5) * 2)
+    out[i] = paint(esc(ch), col)
+   end
+   return table.concat(out)
+  end
   local function render()
    local theme = Lib.Theme
-   local parts = { paint(esc(self.Title), theme.Accent) }
+   local parts = { paintAnimatedTitle(self.Title, theme) }
    for _, name in ipairs(self.Fields) do
     local provider, text, color = self.Providers[name], nil, nil
     if type(provider) == "function" then
@@ -4462,12 +4478,12 @@ return function(Lib)
    local elapsed, frames = 0, 0
    dirty = true
    connection = RunService.RenderStepped:Connect(function(dt)
-    elapsed += dt; frames += 1
+    elapsed += dt; frames += 1; animClock += dt
     if elapsed >= self.Rate then
      stats.FPS = math.floor(frames / elapsed + 0.5); frames, elapsed = 0, 0
      stats.Ping = readPing(); dirty = true
     end
-    if dirty then dirty = false; render() end
+    if animatedTitle or dirty then dirty = false; render() end
    end)
   end
   function self:_destroy() if Lib.Watermark == self then Lib.Watermark = nil end end
@@ -5111,21 +5127,50 @@ return function(Lib)
 		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false
 	end
 
+	local function rebuildParts(o)
+		local parts = {}
+		local char = o.Character
+		if char then
+			for _, d in ipairs(char:GetDescendants()) do
+				if d:IsA("BasePart") then parts[#parts + 1] = d end
+			end
+		end
+		o.Parts = parts
+		o.Dirty = false
+	end
+	local function setCharacter(o, char)
+		for _, c in ipairs(o.CharConns) do c:Disconnect() end
+		o.CharConns = {}
+		o.Character = char
+		o.Humanoid = nil
+		o.Dirty = true
+		if not char then return end
+		local function dirty() o.Dirty = true end
+		o.CharConns[1] = char.DescendantAdded:Connect(dirty)
+		o.CharConns[2] = char.DescendantRemoving:Connect(dirty)
+	end
 	local function addPlayer(player)
 		if player == LocalPlayer or ESP.Objects[player] or not ESP.Gui then return end
 		local holder = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = ESP.Gui })
 		local o = buildParts(holder)
 		o.Holder = holder
+		o.Parts = {}; o.CharConns = {}; o.Dirty = true
 		o.Highlight = C("Highlight", {
 			Enabled = false, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
 			OutlineTransparency = 0, Parent = ESP.Gui,
 		})
+		o.AddedConn = player.CharacterAdded:Connect(function(char) setCharacter(o, char) end)
+		o.RemovingConn = player.CharacterRemoving:Connect(function() setCharacter(o, nil) end)
+		setCharacter(o, player.Character)
 		ESP.Objects[player] = o
 	end
 	local function removePlayer(player)
 		local o = ESP.Objects[player]
 		if not o then return end
 		ESP.Objects[player] = nil
+		if o.AddedConn then o.AddedConn:Disconnect() end
+		if o.RemovingConn then o.RemovingConn:Disconnect() end
+		for _, c in ipairs(o.CharConns) do c:Disconnect() end
 		pcall(function() o.Holder:Destroy() end); pcall(function() o.Highlight:Destroy() end)
 	end
 
@@ -5143,17 +5188,28 @@ return function(Lib)
 		local cam = workspace.CurrentCamera
 		if not cam then return end
 		local view = cam.ViewportSize
+		local vw, vh = view.X, view.Y
+		local camPos = cam.CFrame.Position
 		local myTeam = LocalPlayer and LocalPlayer.Team
+		local includeTools = s.IncludeTools ~= false
+		local maxDist = tonumber(s.MaxDistance) or 2000
+		local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 		for player, o in pairs(ESP.Objects) do
-			local char = player.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			local root = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
-			local show = root ~= nil and hum ~= nil and hum.Health > 0
+			local char = o.Character
+			local show = char ~= nil and char.Parent ~= nil
 			if show and s.TeamCheck and myTeam ~= nil and player.Team == myTeam then show = false end
+			local hum = o.Humanoid
+			if show then
+				if not hum or hum.Parent ~= char then
+					hum = char:FindFirstChildOfClass("Humanoid")
+					o.Humanoid = hum
+				end
+				if not hum or hum.Health <= 0 then show = false end
+			end
 			local distance = 0
 			if show then
-				distance = (cam.CFrame.Position - root.Position).Magnitude
-				show = distance <= (tonumber(s.MaxDistance) or 2000)
+				distance = (char:GetPivot().Position - camPos).Magnitude
+				if maxDist > 0 and distance > maxDist then show = false end
 			end
 			local chams = show and s.Chams
 			o.Highlight.Enabled = chams
@@ -5165,38 +5221,49 @@ return function(Lib)
 			end
 			local drawn = false
 			if show then
-				local minX, minY = math.huge, math.huge
-				local maxX, maxY = -math.huge, -math.huge
-				local anyInFront = false
-				for _, part in ipairs(char:GetChildren()) do
-					if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
-						local cf, half = part.CFrame, part.Size * 0.5
-						for ix = -1, 1, 2 do
-							for iy = -1, 1, 2 do
-								for iz = -1, 1, 2 do
-									local p = cam:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
-									if p.Z > 0 then
-										anyInFront = true
-										if p.X < minX then minX = p.X end
-										if p.Y < minY then minY = p.Y end
-										if p.X > maxX then maxX = p.X end
-										if p.Y > maxY then maxY = p.Y end
+				if o.Dirty then rebuildParts(o) end
+				local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+				local any = false
+				for _, part in ipairs(o.Parts) do
+					if part.Transparency < 1 and part.Parent then
+						if includeTools or not part:FindFirstAncestorOfClass("Tool") then
+							local cf = part.CFrame
+							local half = part.Size * 0.5
+							local p = cf.Position
+							local rx = cf.RightVector * half.X
+							local uy = cf.UpVector * half.Y
+							local lz = cf.LookVector * half.Z
+							for sx = -1, 1, 2 do
+								local a = p + rx * sx
+								for sy = -1, 1, 2 do
+									local b = a + uy * sy
+									for sz = -1, 1, 2 do
+										local pt = cam:WorldToViewportPoint(b + lz * sz)
+										if pt.Z > 0.05 then
+											any = true
+											local px, py = pt.X, pt.Y
+											if px < minX then minX = px end
+											if px > maxX then maxX = px end
+											if py < minY then minY = py end
+											if py > maxY then maxY = py end
+										end
 									end
 								end
 							end
 						end
 					end
 				end
-				if anyInFront then
-					local w, h = maxX - minX, maxY - minY
-					if w >= 2 and h >= 3 then
-						drawn = true
-						local cx = (minX + maxX) / 2
-						local x, y = math.floor(minX), math.floor(minY)
-						w, h = math.floor(w), math.floor(h)
-						layoutParts(o, s, x, y, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
-						layoutTracer(o, s, view.X / 2, view.Y, cx, y + h)
-					end
+				if any and maxX >= 0 and maxY >= 0 and minX <= vw and minY <= vh then
+					local x0 = max(floor(minX), -4)
+					local y0 = max(floor(minY), -4)
+					local x1 = min(ceil(maxX), vw + 4)
+					local y1 = min(ceil(maxY), vh + 4)
+					if x1 - x0 < 3 then x1 = x0 + 3 end
+					if y1 - y0 < 3 then y1 = y0 + 3 end
+					drawn = true
+					local w, h = x1 - x0, y1 - y0
+					layoutParts(o, s, x0, y0, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
+					layoutTracer(o, s, vw / 2, vh, (x0 + x1) / 2, y1)
 				end
 			end
 			if not drawn then hideParts(o) end
@@ -5228,10 +5295,17 @@ return function(Lib)
 		if not ESP.Created then
 			ESP.Created = true
 			ESP.Gui = C("ScreenGui", { Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 50, Parent = Lib.ScreenGui.Parent })
+			pcall(function() ESP.Gui.ScreenInsets = Enum.ScreenInsets.None end)
 			ESP.Maid:Give(ESP.Gui)
 			ESP.Maid:Give(Players.PlayerAdded:Connect(addPlayer))
 			ESP.Maid:Give(Players.PlayerRemoving:Connect(removePlayer))
-			ESP.Maid:Give(RunService.RenderStepped:Connect(step))
+			local bindName = "LatteESP_" .. U.RandomName()
+			local bound = pcall(function() RunService:BindToRenderStep(bindName, Enum.RenderPriority.Camera.Value + 1, step) end)
+			if bound then
+				ESP.Maid:Give(function() pcall(function() RunService:UnbindFromRenderStep(bindName) end) end)
+			else
+				ESP.Maid:Give(RunService.RenderStepped:Connect(step))
+			end
 			for _, player in ipairs(Players:GetPlayers()) do addPlayer(player) end
 		end
 		if type(settings) == "table" then ESP:Set(settings) end

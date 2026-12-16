@@ -668,6 +668,13 @@ return function(Lib)
 		["Verdana"] = 1.03,
 		["Verdana Bold"] = 1.03,
 	}
+	-- Width fixes for pixel fonts, as { byte offset, old bytes, new bytes } per font file.
+	-- Windows XP Tahoma and Tahoma 8px: the space is 2.5 pixels wide, which lands every second word on a
+	-- half pixel and blurs it. This makes the space 3 pixels wide, as in real Tahoma.
+	Theme.FontFixes = {
+		["windows-xp-tahoma.ttf"] = { { 412, "\0\160", "\0\192" } },
+		["fs-tahoma-8px.ttf"] = { { 412, "\0\160", "\0\192" } },
+	}
 	local function fontSize(name)
 		local base = tonumber(Lib.FontSize) or 12
 		return math.clamp(math.floor(base * (Theme.FontScales[name] or 1) + 0.5), base - 2, base + 3)
@@ -729,6 +736,18 @@ return function(Lib)
 				{ font = "latteui_" .. safe .. ".ttf", family = "latteui_" .. safe .. ".font" },
 			}
 			local data
+			-- Applies Theme.FontFixes: swaps known bytes in the font file, only where the old bytes match.
+			local function fixWidths(raw)
+				local changed = false
+				for _, fix in ipairs(Theme.FontFixes[file] or {}) do
+					local at, was, now = fix[1], fix[2], fix[3]
+					if raw:sub(at + 1, at + #was) == was then
+						raw = raw:sub(1, at) .. now .. raw:sub(at + #was + 1)
+						changed = true
+					end
+				end
+				return raw, changed
+			end
 			local function build(layout)
 				if layout.dir and isfolder and makefolder then
 					if not isfolder("latte-ui") then makefolder("latte-ui") end
@@ -736,10 +755,18 @@ return function(Lib)
 				end
 				local cached = false
 				if type(isfile) == "function" and type(readfile) == "function" then
-					pcall(function() cached = isfile(layout.font) and valid(readfile(layout.font)) end)
+					pcall(function()
+						if not isfile(layout.font) then return end
+						local have = readfile(layout.font)
+						if not valid(have) then return end
+						-- A file saved by an earlier version still has the unfixed widths: fix it in place.
+						local fixed, changed = fixWidths(have)
+						if changed then writefile(layout.font, fixed) end
+						cached = true
+					end)
 				end
 				if not cached then
-					data = data or download()
+					data = data or (fixWidths(download()))
 					writefile(layout.font, data)
 				end
 				local id = getAsset(layout.font)
@@ -5222,7 +5249,7 @@ return function(Lib)
 		end
 		local floor = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.9), Size = UDim2.fromScale(0.5, 0.06), BackgroundColor3 = BLACK, BackgroundTransparency = 0.55, Parent = stage })
 		C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = floor })
-		local footer = U.Text({ Text = "", RichText = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -2), Size = UDim2.new(1, -24, 0, FOOT), TextSize = 11, Parent = card }, "DimText")
+		local footer = U.Text({ Text = "", RichText = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -2), Size = UDim2.new(1, -24, 0, FOOT), Parent = card }, "DimText")
 		local function updateFooter(s)
 			local on = {}
 			for _, k in ipairs({ "Box", "Fill", "Glow", "Name", "HealthBar", "Distance", "Tracer", "Chams" }) do
@@ -6165,7 +6192,7 @@ local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()
 end
 -- BUNDLE_RESOLVER: Build.lua replaces resolve with its private factory map.
-local Lib = { Version = "1.3.2", Inset = 1, FontSize = 12, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
+local Lib = { Version = "1.3.3", Inset = 1, FontSize = 12, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
 Lib.Utility = resolve("Utility")(Lib); Lib.Maid = Lib.Utility.Maid.new()
 Lib.Signal = resolve("Signal")(Lib); resolve("Theme")(Lib)
 Lib.Tween = resolve("Tween")(Lib); Lib.Input = resolve("Input")(Lib)

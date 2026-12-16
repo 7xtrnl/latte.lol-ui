@@ -5165,22 +5165,24 @@ return function(Lib)
 			end
 			local drawn = false
 			if show then
-				local cf, size = char:GetBoundingBox()
-				local half = size * 0.5
 				local minX, minY = math.huge, math.huge
 				local maxX, maxY = -math.huge, -math.huge
 				local anyInFront = false
-				for ix = -1, 1, 2 do
-					for iy = -1, 1, 2 do
-						for iz = -1, 1, 2 do
-							local corner = cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz))
-							local p = cam:WorldToViewportPoint(corner)
-							if p.Z > 0 then
-								anyInFront = true
-								if p.X < minX then minX = p.X end
-								if p.Y < minY then minY = p.Y end
-								if p.X > maxX then maxX = p.X end
-								if p.Y > maxY then maxY = p.Y end
+				for _, part in ipairs(char:GetChildren()) do
+					if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
+						local cf, half = part.CFrame, part.Size * 0.5
+						for ix = -1, 1, 2 do
+							for iy = -1, 1, 2 do
+								for iz = -1, 1, 2 do
+									local p = cam:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
+									if p.Z > 0 then
+										anyInFront = true
+										if p.X < minX then minX = p.X end
+										if p.Y < minY then minY = p.Y end
+										if p.X > maxX then maxX = p.X end
+										if p.Y > maxY then maxY = p.Y end
+									end
+								end
 							end
 						end
 					end
@@ -5323,16 +5325,42 @@ return function(Lib)
 			updateFooter(s)
 			floor.Visible = model ~= nil
 			empty.Visible = model == nil
+			viewport.ImageColor3 = s.Chams and WHITE:Lerp(s.ChamsColor, 1 - math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)) or WHITE
 			for _, halo in ipairs(halos) do halo.Visible = s.Glow == true and model ~= nil; halo.BackgroundColor3 = s.Gradient and s.BoxColor:Lerp(s.BoxColor2 or s.BoxColor, 0.5) or s.BoxColor end
 			if not model or not modelSize then hideParts(parts); return end
 			local area = overlay.AbsoluteSize
-			-- leave room for the name above, distance below and the health bar on the left
-			local h = math.floor(math.max(20, area.Y - 64) * 0.86)
-			local w = math.floor(math.min(area.X - 64, h * math.clamp(modelSize.X / modelSize.Y, 0.5, 0.85)))
-			local x, y = math.floor((area.X - w) / 2), math.floor((area.Y - h) / 2) + 2
+			local vs = camera.ViewportSize
+			local sx, sy = (vs.X <= 1 and area.X or area.X / vs.X), (vs.Y <= 1 and area.Y or area.Y / vs.Y)
+			local minX, minY = math.huge, math.huge
+			local maxX, maxY = -math.huge, -math.huge
+			local anyInFront = false
+			for _, part in ipairs(model:GetChildren()) do
+				if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
+					local cf, half = part.CFrame, part.Size * 0.5
+					for ix = -1, 1, 2 do
+						for iy = -1, 1, 2 do
+							for iz = -1, 1, 2 do
+								local p = camera:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
+								if p.Z > 0 then
+									anyInFront = true
+									local px, py = p.X * sx, p.Y * sy
+									if px < minX then minX = px end
+									if py < minY then minY = py end
+									if px > maxX then maxX = px end
+									if py > maxY then maxY = py end
+								end
+							end
+						end
+					end
+				end
+			end
+			if not anyInFront or maxX <= minX or maxY <= minY then hideParts(parts); return end
+			local x, y = math.floor(minX), math.floor(minY)
+			local w, h = math.floor(maxX - minX), math.floor(maxY - minY)
+			local cx = (minX + maxX) / 2
 			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
 			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25)
-			layoutTracer(parts, s, area.X / 2, area.Y, area.X / 2, y + h)
+			layoutTracer(parts, s, area.X / 2, area.Y, cx, y + h)
 		end
 
 		--- Takes a fresh copy of the character (or opts.Model) and redraws.
@@ -5349,14 +5377,7 @@ return function(Lib)
 				source.Archivable = was
 				if not clone then return end
 				for _, d in ipairs(clone:GetDescendants()) do
-					if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy()
-					elseif s.Chams then
-						if d:IsA("BasePart") then
-							d.Color = s.ChamsColor; d.Material = Enum.Material.Neon
-							if d:IsA("MeshPart") then d.TextureID = "" end
-						elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") then d:Destroy()
-						elseif d:IsA("SpecialMesh") then d.TextureId = "" end
-					end
+					if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy() end
 				end
 				clone.Parent = world
 				local cf, size

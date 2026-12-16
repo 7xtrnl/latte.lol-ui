@@ -13,7 +13,7 @@ local Flags = Library.Flags
 
 Library.Folder = "latte.lol"   -- configs are saved in <executor workspace>/latte.lol/configs
 Library.KeybindTimeout = 6     -- seconds a keybind waits for a key before giving up (0 = forever)
--- The font is Verdana at 11px (8.25pt) with a 1px black shadow by default (Library.Theme.TextShadow = false turns it off). Pick another one from the font list, or false for the built-in Code font:
+-- The font is Windows XP Tahoma at size 12 with a 1px black shadow by default (Library.Theme.TextShadow = false turns it off). Library.FontSize = 13 changes the size; other fonts from the list are resized to match.
 -- Library.DefaultFont = "Proggy Clean"
 
 -- Look: animated outline around the menu and two-colour accent bars.

@@ -8,13 +8,7 @@
 	Library.Options.<flag> (:Set, :Get, :OnChanged, :SetVisible, :SetDisabled).
 ]]
 
--- Put this updated Library.lua in your executor workspace at latte.lol/Library.lua.
--- This loads YOUR updated copy, never the old public GitHub version.
-assert(type(readfile) == "function", "Local loading needs readfile; upload the updated Library.lua to your own repo and use its raw URL instead.")
-local source = readfile("latte.lol/Library.lua")
-local chunk, loadError = loadstring(source)
-assert(chunk, loadError)
-local Library = chunk()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/refs/heads/main/Library.lua"))()
 local Flags = Library.Flags
 
 Library.Folder = "latte.lol"   -- configs are saved in <executor workspace>/latte.lol/configs
@@ -28,12 +22,6 @@ Library:SetTheme({
 	OutlineSpeed = 0.35,         -- turns per second
 	Gradients = true,
 	GradientShift = 0.08,        -- how far the second accent colour moves around the colour wheel
-})
-
--- Screenshot-inspired cyan ESP preset. Master ESP stays off until enabled.
-Library:SetESP({
-	BoxColor = Color3.fromRGB(65, 185, 255), BoxColor2 = Color3.fromRGB(80, 210, 255),
-	Glow = true, GlowSize = 14, GlowOpacity = 0.65, FillStyle = "Gradient",
 })
 
 local Players = game:GetService("Players")
@@ -183,38 +171,40 @@ do
 
 	Esp:AddToggle("esp_enabled", { Text = "enabled", Callback = esp("Enabled") })
 	Esp:AddToggle("esp_box", { Text = "box", Default = true, Callback = esp("Box") })
-		:AddColorPicker("esp_box_color", { Default = Color3.fromRGB(65, 185, 255), Callback = esp("BoxColor") })
+		:AddColorPicker("esp_box_color", { Default = Color3.fromRGB(255, 120, 120), Callback = esp("BoxColor") })
 	Esp:AddToggle("esp_gradient", { Text = "box gradient", Default = true, Callback = esp("Gradient") })
-		:AddColorPicker("esp_box_color2", { Default = Color3.fromRGB(80, 210, 255), Callback = esp("BoxColor2") })
+		:AddColorPicker("esp_box_color2", { Default = Color3.fromRGB(255, 196, 120), Callback = esp("BoxColor2") })
 	Esp:AddToggle("esp_fill", { Text = "box fill", Default = true, Callback = esp("Fill") })
 	Esp:AddSlider("esp_fill_strength", { Text = "fill transparency", Min = 0, Max = 100, Default = 75, Increment = 1, Suffix = "%", Callback = function(v) Library:SetESP("FillTransparency", v / 100) end })
-	Esp:AddToggle("esp_glow", { Text = "outline glow", Default = true, Callback = esp("Glow") })
-	Esp:AddSlider("esp_glow_size", { Text = "glow spread", Min = 2, Max = 40, Default = 14, Suffix = " px", Callback = esp("GlowSize") })
-	Esp:AddSlider("esp_glow_opacity", { Text = "glow strength", Min = 0, Max = 100, Default = 65, Suffix = "%", Callback = function(v) Library:SetESP("GlowOpacity", v / 100) end })
-	Esp:AddDropdown("esp_glow_animation", { Text = "glow animation", Values = { "None", "Pulse", "Rotate" }, Default = "None", Callback = esp("GlowAnimation") })
-	Esp:AddDropdown("esp_fill_style", { Text = "fill style", Values = { "Gradient", "Solid", "Pulse", "Scanline", "Rainbow" }, Default = "Gradient", Callback = esp("FillStyle") })
-	Esp:AddSlider("esp_animation_speed", { Text = "animation speed", Min = 0.05, Max = 5, Default = 0.7, Increment = 0.05, Rounding = 2, Callback = esp("AnimationSpeed") })
+	Esp:AddToggle("esp_glow", { Text = "soft glow", Default = true, Callback = esp("Glow") })
+	Esp:AddSlider("esp_glow_radius", { Text = "glow radius", Min = 2, Max = 48, Default = 18, Increment = 1, Suffix = " px", Callback = esp("GlowRadius") })
+	Esp:AddSlider("esp_glow_intensity", { Text = "glow intensity", Min = 0, Max = 100, Default = 95, Suffix = "%", Callback = function(v) Library:SetESP("GlowIntensity", v / 100) end })
 	Esp:AddToggle("esp_name", { Text = "name", Default = true, Callback = esp("Name") })
 	Esp:AddToggle("esp_health", { Text = "health bar", Default = true, Callback = esp("HealthBar") })
 	Esp:AddToggle("esp_distance", { Text = "distance", Callback = esp("Distance") })
 	Esp:AddToggle("esp_tracer", { Text = "tracer", Callback = esp("Tracer") })
-	Esp:AddToggle("esp_chams", { Text = "chams", Callback = esp("Chams") })
+	local Cham = Tabs.Visuals:AddSection("chams effects", "Left")
+	Cham:AddToggle("esp_chams", { Text = "chams", Callback = esp("Chams") })
 		:AddColorPicker("esp_chams_color", { Default = Color3.fromRGB(198, 149, 99), Callback = esp("ChamsColor") })
-	Esp:AddDropdown("esp_chams_style", { Text = "chams animation", Values = { "Static", "Breathe", "Rainbow", "Color shift", "Outline only" }, Default = "Static", Callback = esp("ChamsStyle") })
-	Esp:AddColorPicker("esp_chams_outline", { Text = "chams outline", Default = Color3.fromRGB(65, 185, 255), Callback = esp("ChamsOutlineColor") })
-	Esp:AddSlider("esp_chams_alpha", { Text = "chams transparency", Min = 0, Max = 100, Default = 60, Suffix = "%", Callback = function(v) Library:SetESP("ChamsTransparency", v / 100) end })
-	Esp:AddSlider("esp_chams_outline_alpha", { Text = "outline transparency", Min = 0, Max = 100, Default = 15, Suffix = "%", Callback = function(v) Library:SetESP("ChamsOutlineTransparency", v / 100) end })
-	Esp:AddDropdown("esp_chams_depth", { Text = "chams visibility", Values = { "AlwaysOnTop", "Occluded" }, Default = "AlwaysOnTop", Callback = esp("ChamsDepthMode") })
-	Esp:AddDivider("off-screen arrows")
-	Esp:AddToggle("esp_arrows", { Text = "off-screen arrows", Callback = esp("OffscreenArrows") })
-		:AddColorPicker("esp_arrow_color", { Default = Color3.fromRGB(65, 185, 255), Callback = esp("ArrowColor") })
-	Esp:AddToggle("esp_arrow_distance", { Text = "arrow distance", Default = true, Callback = esp("ArrowDistance") })
-	Esp:AddSlider("esp_arrow_size", { Text = "arrow size", Min = 8, Max = 36, Default = 18, Suffix = " px", Callback = esp("ArrowSize") })
-	Esp:AddSlider("esp_arrow_margin", { Text = "edge inset", Min = 36, Max = 180, Default = 36, Suffix = " px", Callback = esp("ArrowMargin") })
+	Cham:AddDropdown("esp_chams_material", { Text = "material", Values = { "Neon", "ForceField", "Glass", "SmoothPlastic", "Metal", "Ice" }, Default = "Neon", Callback = esp("ChamsMaterial") })
+	Cham:AddInput("esp_chams_variant", { Text = "custom material variant", Placeholder = "MaterialService variant name", Finished = true, Callback = esp("ChamsMaterialVariant") })
+	Cham:AddDropdown("esp_chams_mode", { Text = "color effect", Values = { "Solid", "Gradient", "Rainbow" }, Default = "Gradient", Callback = esp("ChamsColorMode") })
+	Cham:AddColorPicker("esp_chams_color2", { Text = "secondary color", Default = Color3.fromRGB(105, 110, 255), Callback = esp("ChamsColor2") })
+	Cham:AddColorPicker("esp_chams_outline", { Text = "outline color", Default = Color3.fromRGB(180, 240, 255), Callback = esp("ChamsOutlineColor") })
+	Cham:AddSlider("esp_chams_alpha", { Text = "fill transparency", Min = 0, Max = 100, Default = 60, Suffix = "%", Callback = function(v) Library:SetESP("ChamsTransparency", v / 100) end })
+	Cham:AddSlider("esp_chams_outline_alpha", { Text = "outline transparency", Min = 0, Max = 100, Default = 25, Suffix = "%", Callback = function(v) Library:SetESP("ChamsOutlineTransparency", v / 100) end })
+	Cham:AddSlider("esp_chams_reflectance", { Text = "reflectance", Min = 0, Max = 100, Default = 15, Suffix = "%", Callback = function(v) Library:SetESP("ChamsReflectance", v / 100) end })
+	Cham:AddToggle("esp_chams_pulse", { Text = "breathing pulse", Default = true, Callback = esp("ChamsPulse") })
+	Cham:AddSlider("esp_chams_pulse_speed", { Text = "pulse speed", Min = 0, Max = 5, Default = 1.2, Rounding = 1, Increment = 0.1, Callback = esp("ChamsPulseSpeed") })
+	Cham:AddSlider("esp_chams_pulse_amount", { Text = "pulse depth", Min = 0, Max = 50, Default = 14, Suffix = "%", Callback = function(v) Library:SetESP("ChamsPulseAmount", v / 100) end })
+	Cham:AddDivider("particles")
+	Cham:AddToggle("esp_chams_particles", { Text = "particle aura", Callback = esp("ChamsParticles") })
+	Cham:AddInput("esp_chams_texture", { Text = "particle texture", Default = "rbxasset://textures/particles/sparkles_main.dds", Finished = true, Callback = esp("ChamsParticleTexture") })
+	Cham:AddSlider("esp_chams_rate", { Text = "particles / second", Min = 0, Max = 80, Default = 18, Increment = 1, Callback = esp("ChamsParticleRate") })
+	Cham:AddSlider("esp_chams_size", { Text = "particle size", Min = 0.02, Max = 2, Default = 0.18, Rounding = 2, Increment = 0.02, Callback = esp("ChamsParticleSize") })
+	Cham:AddSlider("esp_chams_speed", { Text = "particle speed", Min = 0, Max = 5, Default = 0.7, Rounding = 1, Increment = 0.1, Callback = esp("ChamsParticleSpeed") })
+	Cham:AddSlider("esp_chams_lifetime", { Text = "particle lifetime", Min = 0.1, Max = 4, Default = 1.2, Rounding = 1, Increment = 0.1, Suffix = " s", Callback = esp("ChamsParticleLifetime") })
 	Esp:AddDivider("filters")
-	Esp:AddToggle("esp_distance_fade", { Text = "distance fade", Callback = esp("DistanceFade") })
-	Esp:AddSlider("esp_fade_start", { Text = "fade starts", Min = 0, Max = 5000, Default = 1200, Increment = 50, Suffix = " studs", Callback = esp("FadeStart") })
-	Esp:AddSlider("esp_fade_end", { Text = "fade ends", Min = 1, Max = 5000, Default = 2000, Increment = 50, Suffix = " studs", Callback = esp("FadeEnd") })
 	Esp:AddToggle("esp_team", { Text = "skip teammates", Callback = esp("TeamCheck") })
 	Esp:AddSlider("esp_range", { Text = "max distance", Min = 100, Max = 5000, Default = 2000, Increment = 50, Suffix = " studs", Callback = esp("MaxDistance") })
 

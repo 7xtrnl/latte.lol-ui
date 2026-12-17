@@ -4967,8 +4967,8 @@ return function(Lib)
 			ChamsPulse = true, ChamsPulseSpeed = 1.2, ChamsPulseAmount = 0.18,
 			ChamsParticles = false, ChamsParticlePreset = "Sparkles",
 			ChamsParticleTexture = "rbxasset://textures/particles/sparkles_main.dds",
-			ChamsParticleRate = 14, ChamsParticleSize = 0.16, ChamsParticleSpeed = 0.7,
-			ChamsParticleLifetime = 1.1,
+			ChamsParticleRate = 24, ChamsParticleSize = 0.45, ChamsParticleSpeed = 1.2,
+			ChamsParticleLifetime = 1.3,
 			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
 			ChamsColor = Color3.fromRGB(198, 149, 99),
 			TextColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.55,
@@ -5047,11 +5047,11 @@ return function(Lib)
 		return effectImage("halo", GLOW_PNG, "")
 	end
 	local CHAMS_PARTICLE_PRESETS = {
-		Sparkles = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 14, Size = 0.16, Speed = 0.7, Lifetime = 1.1 },
-		Embers = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 18, Size = 0.15, Speed = 1.35, Lifetime = 1.2 },
-		Snow = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 16, Size = 0.12, Speed = 0.35, Lifetime = 1.8 },
-		Smoke = { Texture = "rbxasset://textures/particles/smoke_main.dds", Rate = 10, Size = 0.42, Speed = 0.45, Lifetime = 1.5 },
-		Orb = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 8, Size = 0.3, Speed = 0.3, Lifetime = 1.4 },
+		Sparkles = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 24, Size = 0.45, Speed = 1.2, Lifetime = 1.3 },
+		Embers = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 28, Size = 0.42, Speed = 2.0, Lifetime = 1.4 },
+		Snow = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 26, Size = 0.36, Speed = 0.65, Lifetime = 1.8 },
+		Smoke = { Texture = "rbxasset://textures/particles/smoke_main.dds", Rate = 14, Size = 0.95, Speed = 0.8, Lifetime = 1.6 },
+		Orb = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 14, Size = 0.65, Speed = 0.55, Lifetime = 1.5 },
 	}
 	local CHAMS_PRESETS = {
 		["Neon Pulse"] = {
@@ -5248,7 +5248,7 @@ return function(Lib)
 				local phase = (clock * math.clamp(tonumber(s.ChamsParticleSpeed) or 0.7, 0, 5) * 0.35 + i * 0.618034) % 1
 				local side = math.sin(i * 12.9898) * 0.5 + 0.5
 				particle.Position = UDim2.fromOffset(x + w * side + math.sin(clock + i) * 8, y + h * (1 - phase))
-				local size = math.clamp(tonumber(s.ChamsParticleSize) or 0.18, 0.02, 2) * 45
+				local size = math.clamp(tonumber(s.ChamsParticleSize) or 0.45, 0.05, 3) * 26
 				particle.Size = UDim2.fromOffset(size, size)
 				particle.ImageColor3 = chamsStyle(s, clock, phase)
 				particle.ImageTransparency = 1 - math.sin(phase * math.pi) * 0.8
@@ -5358,7 +5358,7 @@ return function(Lib)
 			o.ChamsParticlePart = part
 			o.ChamsLastParticleCF = nil
 			o.ChamsEmitter = C("ParticleEmitter", {
-				Enabled = false, Rate = 0, LightEmission = 1, LightInfluence = 0, ZOffset = 0.75,
+				Enabled = false, Rate = 0, LightEmission = 1, LightInfluence = 0, ZOffset = 1.2,
 				SpreadAngle = Vector2.new(180, 180), LockedToPart = false, Parent = part,
 			})
 		end
@@ -5456,16 +5456,16 @@ return function(Lib)
 				if changed then
 					local pPreset = CHAMS_PARTICLE_PRESETS[s.ChamsParticlePreset]
 					local tex = tostring(s.ChamsParticleTexture or (pPreset and pPreset.Texture) or "rbxasset://textures/particles/sparkles_main.dds")
-					local rate = math.clamp(tonumber(s.ChamsParticleRate) or (pPreset and pPreset.Rate) or 14, 0, 60)
-					local life = math.clamp(tonumber(s.ChamsParticleLifetime) or (pPreset and pPreset.Lifetime) or 1.1, 0.1, 4)
-					local speed = math.clamp(tonumber(s.ChamsParticleSpeed) or (pPreset and pPreset.Speed) or 0.7, 0, 5)
-					local size = math.clamp(tonumber(s.ChamsParticleSize) or (pPreset and pPreset.Size) or 0.16, 0.02, 2)
+					local rate = math.clamp(tonumber(s.ChamsParticleRate) or (pPreset and pPreset.Rate) or 24, 0, 60)
+					local life = math.clamp(tonumber(s.ChamsParticleLifetime) or (pPreset and pPreset.Lifetime) or 1.3, 0.1, 4)
+					local speed = math.clamp(tonumber(s.ChamsParticleSpeed) or (pPreset and pPreset.Speed) or 1.2, 0, 5)
+					local size = math.clamp(tonumber(s.ChamsParticleSize) or (pPreset and pPreset.Size) or 0.45, 0.05, 3)
 					emitter.Texture = tex
 					emitter.Rate = rate
 					emitter.Lifetime = NumberRange.new(life * 0.6, life)
 					emitter.Speed = NumberRange.new(speed * 0.5, speed)
-					emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, size), NumberSequenceKeypoint.new(1, 0) })
-					emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.65, 0.35), NumberSequenceKeypoint.new(1, 1) })
+					emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.3), NumberSequenceKeypoint.new(0.25, size), NumberSequenceKeypoint.new(0.8, size * 0.7), NumberSequenceKeypoint.new(1, 0) })
+					emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.25, 0), NumberSequenceKeypoint.new(0.75, 0.15), NumberSequenceKeypoint.new(1, 1) })
 					emitter.Rotation = NumberRange.new(0, 360); emitter.RotSpeed = NumberRange.new(-60, 60)
 				end
 				if changed or animated then
@@ -5786,24 +5786,33 @@ return function(Lib)
 			end
 			footer.Text = (#on > 0 and table.concat(on, "  ·  ") or "nothing enabled") .. '  <font transparency="0.5">· drag to rotate</font>'
 		end
-		local viewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Ambient = Color3.fromRGB(190, 190, 190), LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = stage })
+		local viewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Ambient = Color3.fromRGB(190, 190, 190), LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = stage })
 		local camera = C("Camera", { Parent = viewport }); viewport.CurrentCamera = camera
 		local world = C("WorldModel", { Parent = viewport })
-		local chamsViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
+		local outlineViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
+		outlineViewport.CurrentCamera = camera
+		local outlineWorld = C("WorldModel", { Parent = outlineViewport })
+		local chamsViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
 		chamsViewport.CurrentCamera = camera
 		local chamsWorld = C("WorldModel", { Parent = chamsViewport })
-		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = stage })
+		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = stage })
 		local parts = buildParts(overlay, true)
 		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = overlay }, "DimText")
 
-		local model, chamsModel, center, front, distance, modelSize
+		local model, chamsModel, outlineModel, center, front, distance, modelSize
 		local modelParts, chamsParts = {}, {}
 		local angle, rotating, clock = 0, false, 0
 		local lastFooterVersion = -1
 
 		local function updateChamsPreview(s, forceColor)
-			chamsViewport.Visible = s.Chams == true and chamsModel ~= nil
-			if not chamsViewport.Visible then return end
+			local chamsOn = s.Chams == true and chamsModel ~= nil
+			chamsViewport.Visible = chamsOn
+			outlineViewport.Visible = chamsOn and outlineModel ~= nil and (tonumber(s.ChamsOutlineTransparency) or 0.2) < 1
+			if not chamsOn then return end
+			if outlineViewport.Visible then
+				outlineViewport.ImageColor3 = s.ChamsOutlineColor or s.ChamsColor
+				outlineViewport.ImageTransparency = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.2, 0, 1)
+			end
 			local animated = isChamsAnimated(s)
 			if not forceColor and not animated then return end
 			chamsViewport.ImageColor3 = WHITE
@@ -5874,6 +5883,7 @@ return function(Lib)
 			if self.Destroyed then return self end
 			if model then model:Destroy(); model = nil end
 			if chamsModel then chamsModel:Destroy(); chamsModel = nil end
+			if outlineModel then outlineModel:Destroy(); outlineModel = nil end
 			table.clear(modelParts); table.clear(chamsParts)
 			local source = opts.Model or (LocalPlayer and LocalPlayer.Character)
 			local s = ESP.Settings
@@ -5905,18 +5915,40 @@ return function(Lib)
 
 				local chamsClone = clone:Clone()
 				local maxY = math.max(size.Y, 1)
+				local meshOn = s.ChamsMesh ~= false
+				local mat = meshOn and chamsMaterial(s) or Enum.Material.Neon
+				local matVar = meshOn and tostring(s.ChamsMaterialVariant or "") or ""
+				local refl = meshOn and math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1) or 0
 				for _, d in ipairs(chamsClone:GetDescendants()) do
 					if d:IsA("BasePart") then
-						d.Color = s.ChamsColor; d.Material = chamsMaterial(s)
-						d.MaterialVariant = tostring(s.ChamsMaterialVariant or "")
-						d.Reflectance = math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1)
-						if d:IsA("MeshPart") then d.TextureID = "" end
-						chamsParts[#chamsParts + 1] = { Part = d, Height = math.clamp(0.5 - (d.Position.Y - center.Y) / maxY, 0, 1) }
-					elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") then d:Destroy()
-					elseif d:IsA("SpecialMesh") then d.TextureId = "" end
+						if d.Name == "HumanoidRootPart" or d.Transparency >= 1 then
+							d:Destroy()
+						else
+							d.Color = s.ChamsColor; d.Material = mat
+							d.MaterialVariant = matVar; d.Reflectance = refl
+							if d:IsA("MeshPart") then d.TextureID = "" end
+							chamsParts[#chamsParts + 1] = { Part = d, Height = math.clamp(0.5 - (d.Position.Y - center.Y) / maxY, 0, 1) }
+						end
+					elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("CharacterMesh") then
+						d:Destroy()
+					elseif d:IsA("SpecialMesh") then
+						d.TextureId = ""
+					end
 				end
 				chamsClone.Parent = chamsWorld
 				chamsModel = chamsClone
+
+				local outClone = chamsClone:Clone()
+				for _, d in ipairs(outClone:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Color = WHITE; d.Material = Enum.Material.Neon; d.Transparency = 0; d.Reflectance = 0
+						d.Size = d.Size + Vector3.new(0.14, 0.14, 0.14)
+					elseif d:IsA("SpecialMesh") then
+						d.Scale = d.Scale * 1.07
+					end
+				end
+				outClone.Parent = outlineWorld
+				outlineModel = outClone
 			end)
 			lastFooterVersion = -1
 			draw()
@@ -5994,7 +6026,7 @@ return function(Lib)
 		end))
 		self.Maid:Give(ESP.Changed:Connect(function(s)
 			local meshOn = s.ChamsMesh ~= false
-			local mat = meshOn and chamsMaterial(s) or Enum.Material.SmoothPlastic
+			local mat = meshOn and chamsMaterial(s) or Enum.Material.Neon
 			local matVar = meshOn and tostring(s.ChamsMaterialVariant or "") or ""
 			local refl = meshOn and math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1) or 0
 			for _, entry in ipairs(chamsParts) do

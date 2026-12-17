@@ -4851,6 +4851,7 @@ return function(Lib)
 	local U, C = Lib.Utility, Lib.Utility.Create
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
+	local UIS = game:GetService("UserInputService")
 	local LocalPlayer = Players.LocalPlayer
 
 	---------------------------------------------------------------- Web images
@@ -5804,9 +5805,8 @@ return function(Lib)
 				else
 					hideParts(o)
 					if o.Arrow and s.OffscreenArrows and pivotPos then
-						local sp = cam:WorldToViewportPoint(pivotPos)
-						local dx, dy = sp.X - vw * 0.5, sp.Y - vh * 0.5
-						if sp.Z < 0 then dx, dy = -dx, -dy end
+						local rel = cam.CFrame:PointToObjectSpace(pivotPos)
+						local dx, dy = rel.X, -rel.Y
 						local mag = math.sqrt(dx * dx + dy * dy)
 						if mag > 1e-3 then
 							dx, dy = dx / mag, dy / mag
@@ -6249,9 +6249,11 @@ return function(Lib)
 			rotating = true
 			Lib.Input.BeginDrag(input, function(move) angle = startAngle - (move.Position.X - startX) * 0.012 end, function() rotating = false end, "drag")
 		end))
-		self.Maid:Give(overlay.InputChanged:Connect(function(input)
+		self.Maid:Give(UIS.InputChanged:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseWheel then
-				zoom = math.clamp(zoom - input.Position.Z * 0.12, 0.45, 2.5)
+				if (self.Detached or isShown(dock)) and U.IsInside(stage, U.MousePos()) then
+					zoom = math.clamp(zoom - input.Position.Z * 0.12, 0.45, 2.5)
+				end
 			end
 		end))
 		if UIS.TouchEnabled then

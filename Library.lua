@@ -5205,7 +5205,9 @@ return function(Lib)
 		o.Glow.ImageTransparency = 1 - math.clamp(tonumber(s.GlowIntensity) or 0.95, 0, 1)
 		o.BoxStroke.Thickness = s.Glow and 1.8 or 1.5
 		if o.Preview and s.ChamsParticles then
-			local image = effectImage("particle", PARTICLE_PNG, "rbxasset://textures/particles/sparkles_main.dds")
+			local pPreset = CHAMS_PARTICLE_PRESETS[s.ChamsParticlePreset]
+			local tex = s.ChamsParticleTexture or (pPreset and pPreset.Texture) or ""
+			local image = tex:find("smoke") and tex or effectImage("particle", PARTICLE_PNG, "rbxasset://textures/particles/sparkles_main.dds")
 			for _, particle in ipairs(o.PreviewParticles) do particle.Image = image end
 		end
 		local image = s.Fill and getFillImage() or ""
@@ -5293,13 +5295,19 @@ return function(Lib)
 	local CHAMS_SIZE_OFFSET = Vector3.new(0.012, 0.012, 0.012)
 
 	local function clearChamsCopies(o)
-		if o.ChamsFolder then o.ChamsFolder:Destroy() end
-		o.ChamsFolder, o.ChamsCopies = nil, nil
+		if o.ChamsCopies then
+			for _, entry in ipairs(o.ChamsCopies) do
+				if entry.Copy then entry.Copy:Destroy() end
+			end
+			o.ChamsCopies = nil
+		end
 	end
 	local function clearChams(o)
 		clearChamsCopies(o)
-		if o.ChamsAttachment then o.ChamsAttachment:Destroy() end
-		o.ChamsEmitter, o.ChamsAttachment = nil, nil
+		if o.ChamsParticlePart then o.ChamsParticlePart:Destroy() end
+		if o.ChamsFolder then o.ChamsFolder:Destroy() end
+		o.ChamsFolder, o.ChamsEmitter, o.ChamsParticlePart = nil, nil, nil
+		o.ChamsLastParticleCF = nil
 		o.ChamsVersion = -1
 		o.ChamsActive = false
 		o.ChamsParticlesOn = false
@@ -5307,9 +5315,11 @@ return function(Lib)
 	local function buildChams(o, needMesh, needParticles)
 		local char = o.Character
 		if not char then clearChams(o); return end
+		if (needMesh or needParticles) and (not o.ChamsFolder or not o.ChamsFolder.Parent) then
+			o.ChamsFolder = C("Folder", { Name = "LatteChams", Parent = workspace })
+		end
 		if needMesh then
 			clearChamsCopies(o)
-			o.ChamsFolder = C("Folder", { Name = "LatteChams", Parent = workspace })
 			o.ChamsCopies = {}
 			for _, source in ipairs(char:GetDescendants()) do
 				if source:IsA("BasePart") and source.Name ~= "HumanoidRootPart" and source.Transparency < 1
@@ -5338,14 +5348,19 @@ return function(Lib)
 		else
 			clearChamsCopies(o)
 		end
-		if needParticles and not o.ChamsEmitter then
-			local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChildWhichIsA("BasePart", true)
-			if root then
-				o.ChamsAttachment = C("Attachment", { Name = "LatteChamsParticles", Parent = root })
-				o.ChamsEmitter = C("ParticleEmitter", { Enabled = false, Rate = 0, LightEmission = 1,
-					LightInfluence = 0, SpreadAngle = Vector2.new(180, 180), LockedToPart = false,
-					Parent = o.ChamsAttachment })
-			end
+		if needParticles and (not o.ChamsEmitter or not o.ChamsEmitter.Parent) then
+			if o.ChamsParticlePart then o.ChamsParticlePart:Destroy() end
+			local part = C("Part", {
+				Name = "LatteChamsParticles", Size = Vector3.new(2.5, 4.5, 1.5),
+				Transparency = 1, Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false,
+				CastShadow = false, Massless = true, Parent = o.ChamsFolder,
+			})
+			o.ChamsParticlePart = part
+			o.ChamsLastParticleCF = nil
+			o.ChamsEmitter = C("ParticleEmitter", {
+				Enabled = false, Rate = 0, LightEmission = 1, LightInfluence = 0, ZOffset = 0.75,
+				SpreadAngle = Vector2.new(180, 180), LockedToPart = false, Parent = part,
+			})
 		end
 		o.ChamsDirty = false
 		o.ChamsVersion = -1
@@ -5370,7 +5385,7 @@ return function(Lib)
 
 		local needMesh = s.ChamsMesh ~= false
 		local needParticles = s.ChamsParticles == true
-		if o.ChamsDirty or (needMesh and not o.ChamsCopies) or (needParticles and not o.ChamsEmitter) then
+		if o.ChamsDirty or (needMesh and not o.ChamsCopies) or (needParticles and (not o.ChamsEmitter or not o.ChamsEmitter.Parent)) then
 			buildChams(o, needMesh, needParticles)
 		elseif not needMesh and o.ChamsCopies then
 			clearChamsCopies(o)
@@ -5390,18 +5405,18 @@ return function(Lib)
 		if changed or animated then
 			color, transparency = chamsStyle(s, clock, 0.5)
 			o.Highlight.FillColor = color
-			o.Highlight.FillTransparency = transparency
+			o.Highlight.FillTransparency = needMesh and math.clamp(transparency + 0.3, 0.55, 0.92) or transparency
 			if changed then
 				o.Highlight.OutlineColor = s.ChamsOutlineColor or color
 				o.Highlight.OutlineTransparency = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.2, 0, 1)
 			end
 		end
 
+		local pivotY = pivotPos and pivotPos.Y or o.Character:GetPivot().Position.Y
 		if needMesh and o.ChamsCopies and onScreen then
 			local material = changed and chamsMaterial(s)
 			local matVariant = changed and tostring(s.ChamsMaterialVariant or "")
 			local reflectance = changed and math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1)
-			local pivotY = pivotPos and pivotPos.Y or o.Character:GetPivot().Position.Y
 			for _, entry in ipairs(o.ChamsCopies) do
 				local source, copy = entry.Source, entry.Copy
 				if source.Parent then
@@ -5412,7 +5427,7 @@ return function(Lib)
 						bulkCFrames[#bulkCFrames + 1] = cf
 					end
 					if changed or animated then
-						local height = math.clamp(0.5 - (source.Position.Y - pivotY) / 6, 0, 1)
+						local height = math.clamp(0.5 - (source.Position.Y - pivotY) / 5.5, 0, 1)
 						copy.Color, copy.Transparency = chamsStyle(s, clock, height)
 					end
 					if changed then
@@ -5429,6 +5444,15 @@ return function(Lib)
 		local emitter = o.ChamsEmitter
 		if emitter then
 			if needParticles then
+				if o.ChamsParticlePart and onScreen then
+					local root = o.Character:FindFirstChild("HumanoidRootPart") or o.Character:FindFirstChild("Torso") or o.Character:FindFirstChild("UpperTorso")
+					local pcf = root and root.CFrame or CFrame.new(pivotPos or o.Character:GetPivot().Position)
+					if o.ChamsLastParticleCF ~= pcf then
+						o.ChamsLastParticleCF = pcf
+						bulkParts[#bulkParts + 1] = o.ChamsParticlePart
+						bulkCFrames[#bulkCFrames + 1] = pcf
+					end
+				end
 				if changed then
 					local pPreset = CHAMS_PARTICLE_PRESETS[s.ChamsParticlePreset]
 					local tex = tostring(s.ChamsParticleTexture or (pPreset and pPreset.Texture) or "rbxasset://textures/particles/sparkles_main.dds")
@@ -5778,15 +5802,24 @@ return function(Lib)
 		local lastFooterVersion = -1
 
 		local function updateChamsPreview(s, forceColor)
-			chamsViewport.Visible = s.Chams == true and chamsModel ~= nil and s.ChamsMesh ~= false
+			chamsViewport.Visible = s.Chams == true and chamsModel ~= nil
 			if not chamsViewport.Visible then return end
 			local animated = isChamsAnimated(s)
 			if not forceColor and not animated then return end
 			chamsViewport.ImageColor3 = WHITE
-			local _, transparency = chamsStyle(s, clock, 0.5)
-			chamsViewport.ImageTransparency = transparency
+			chamsViewport.ImageTransparency = 0
+			local meshOn = s.ChamsMesh ~= false
+			local flatColor, flatAlpha
+			if not meshOn then
+				flatColor, flatAlpha = chamsStyle(s, clock, 0.5)
+			end
 			for _, entry in ipairs(chamsParts) do
-				entry.Part.Color = chamsStyle(s, clock, entry.Height)
+				if meshOn then
+					entry.Part.Color, entry.Part.Transparency = chamsStyle(s, clock, entry.Height)
+				else
+					entry.Part.Color = flatColor
+					entry.Part.Transparency = flatAlpha
+				end
 			end
 		end
 
@@ -5960,9 +5993,10 @@ return function(Lib)
 			draw()
 		end))
 		self.Maid:Give(ESP.Changed:Connect(function(s)
-			local mat = chamsMaterial(s)
-			local matVar = tostring(s.ChamsMaterialVariant or "")
-			local refl = math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1)
+			local meshOn = s.ChamsMesh ~= false
+			local mat = meshOn and chamsMaterial(s) or Enum.Material.SmoothPlastic
+			local matVar = meshOn and tostring(s.ChamsMaterialVariant or "") or ""
+			local refl = meshOn and math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1) or 0
 			for _, entry in ipairs(chamsParts) do
 				local part = entry.Part
 				part.Material = mat

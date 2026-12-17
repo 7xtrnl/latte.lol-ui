@@ -4955,8 +4955,9 @@ return function(Lib)
 	local ESP = {
 		Objects = {}, Changed = Lib.Signal.new(), Maid = U.Maid.new(), Created = false, Version = 0,
 		Settings = {
-			Enabled = false, Box = true, Name = true, HealthBar = true, Distance = false,
-			Tracer = false, Chams = false, TeamCheck = false, MaxDistance = 2000,
+			Enabled = false, Box = true, BoxStyle = "Full", Name = true, HealthBar = true, Distance = false,
+			Tracer = false, Skeleton = false, HeadDot = false, Weapon = false, OffscreenArrows = false,
+			Chams = false, SelfChams = false, TeamCheck = false, MaxDistance = 2000,
 			Glow = true, GlowRadius = 18, GlowIntensity = 0.95, GlowImage = nil,
 			Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
 			ChamsMaterial = "Neon", ChamsMaterialVariant = "", ChamsReflectance = 0.15,
@@ -4977,6 +4978,33 @@ return function(Lib)
 	Lib.ESP = ESP
 	local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 	local LOW, MID, HIGH = Color3.fromRGB(235, 87, 87), Color3.fromRGB(240, 200, 90), Color3.fromRGB(110, 220, 140)
+	local BONES_R15 = {
+		{ "Head", "UpperTorso" }, { "UpperTorso", "LowerTorso" },
+		{ "UpperTorso", "LeftUpperArm" }, { "LeftUpperArm", "LeftLowerArm" }, { "LeftLowerArm", "LeftHand" },
+		{ "UpperTorso", "RightUpperArm" }, { "RightUpperArm", "RightLowerArm" }, { "RightLowerArm", "RightHand" },
+		{ "LowerTorso", "LeftUpperLeg" }, { "LeftUpperLeg", "LeftLowerLeg" }, { "LeftLowerLeg", "LeftFoot" },
+		{ "LowerTorso", "RightUpperLeg" }, { "RightUpperLeg", "RightLowerLeg" }, { "RightLowerLeg", "RightFoot" },
+	}
+	local BONES_R6 = {
+		{ "Head", "Torso" },
+		{ "Torso", "Left Arm" }, { "Torso", "Right Arm" },
+		{ "Torso", "Left Leg" }, { "Torso", "Right Leg" },
+	}
+	local BOX_3D_EDGES = {
+		{ 1, 2 }, { 2, 4 }, { 4, 3 }, { 3, 1 },
+		{ 5, 6 }, { 6, 8 }, { 8, 7 }, { 7, 5 },
+		{ 1, 5 }, { 2, 6 }, { 3, 7 }, { 4, 8 },
+	}
+	local function drawLine2D(line, x1, y1, x2, y2, thickness, color)
+		local dx, dy = x2 - x1, y2 - y1
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len < 1 then line.Visible = false; return end
+		line.Position = UDim2.fromOffset((x1 + x2) * 0.5, (y1 + y2) * 0.5)
+		line.Size = UDim2.fromOffset(len, thickness or 1.5)
+		line.Rotation = math.deg(math.atan2(dy, dx))
+		line.BackgroundColor3 = color
+		line.Visible = true
+	end
 
 	local function espText(parent, size)
 		local label = C("TextLabel", {
@@ -5164,7 +5192,7 @@ return function(Lib)
 
 	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
 	local function buildParts(parent, preview)
-		local o = { Version = -1, Preview = preview == true, PreviewParticles = {} }
+		local o = { Version = -1, Preview = preview == true, PreviewParticles = {}, CornerLines = {}, Box3DLines = {}, SkeletonLines = {} }
 		o.Glow = C("ImageLabel", { BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Slice,
 			SliceCenter = Rect.new(36, 36, 92, 92), ImageTransparency = 1, Visible = false, Parent = parent })
 		o.GlowGradient = C("UIGradient", { Rotation = 90, Parent = o.Glow })
@@ -5179,6 +5207,18 @@ return function(Lib)
 		o.FillTop = fillLayer(o.Box, true)     -- first colour, strongest at the head
 		o.BoxStroke = C("UIStroke", { Color = WHITE, Thickness = 1.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = o.Box })
 		o.BoxGradient = C("UIGradient", { Rotation = 90, Parent = o.BoxStroke })
+		for i = 1, 8 do
+			o.CornerLines[i] = C("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE, Visible = false, Parent = parent })
+		end
+		for i = 1, 12 do
+			o.Box3DLines[i] = C("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
+		end
+		for i = 1, 14 do
+			o.SkeletonLines[i] = C("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
+		end
+		o.HeadDot = C("Frame", { BackgroundColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(6, 6), Visible = false, Parent = parent })
+		C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = o.HeadDot })
+		C("UIStroke", { Color = BLACK, Thickness = 1, Transparency = 0.25, Parent = o.HeadDot })
 		o.HealthBack = C("Frame", { BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Visible = false, Parent = parent })
 		C("UICorner", { CornerRadius = UDim.new(0, 2), Parent = o.HealthBack })
 		o.HealthGlow = C("UIStroke", { Color = HIGH, Thickness = 2, Transparency = 0.8, Parent = o.HealthBack })
@@ -5190,6 +5230,13 @@ return function(Lib)
 		o.NameLabel = espText(parent, 12)
 		o.NameGradient = C("UIGradient", { Parent = o.NameLabel })
 		o.DistanceLabel = espText(parent, 11)
+		o.WeaponLabel = espText(parent, 11)
+		if not preview then
+			o.Arrow = C("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), Visible = false, Parent = parent })
+			local l1 = C("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(5, 8), Size = UDim2.fromOffset(10, 2), Rotation = -55, Parent = o.Arrow })
+			local l2 = C("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(11, 8), Size = UDim2.fromOffset(10, 2), Rotation = 55, Parent = o.Arrow })
+			o.ArrowParts = { l1, l2 }
+		end
 		return o
 	end
 	--- Pushes colours into the pieces; only does work after a setting changed.
@@ -5227,12 +5274,19 @@ return function(Lib)
 		o.Box.BackgroundTransparency = 1
 		o.HealthGlow.Enabled = false
 		o.DistanceLabel.TextColor3 = s.TextColor; o.DistanceLabel.TextTransparency = 0.25
+		o.WeaponLabel.TextColor3 = second:Lerp(WHITE, 0.45); o.WeaponLabel.TextTransparency = 0.1
+		o.HeadDot.BackgroundColor3 = first
+		if o.ArrowParts then
+			for _, part in ipairs(o.ArrowParts) do part.BackgroundColor3 = first end
+		end
 	end
 	--- Lays the pieces out around a screen rectangle (x, y = top-left corner in pixels).
-	local function layoutParts(o, s, x, y, w, h, name, health, distance)
+	local function layoutParts(o, s, x, y, w, h, name, health, distance, weaponText)
 		applyStyle(o, s)
-		o.Box.Visible = s.Box
-		o.Glow.Visible = s.Box and s.Glow and o.Glow.Image ~= ""
+		local style = s.BoxStyle or "Full"
+		o.Box.Visible = s.Box and (style == "Full" or (style == "Corner" and s.Fill))
+		o.BoxStroke.Enabled = s.Box and style == "Full"
+		o.Glow.Visible = s.Box and style ~= "3D" and s.Glow and o.Glow.Image ~= ""
 		if o.Glow.Visible then
 			local radius = math.clamp(tonumber(s.GlowRadius) or 18, 2, 48)
 			radius = math.min(radius, w * 0.45, h * 0.45)
@@ -5254,8 +5308,27 @@ return function(Lib)
 				particle.ImageTransparency = 1 - math.sin(phase * math.pi) * 0.8
 			end
 		end
-		if s.Box then
+		if o.Box.Visible then
 			o.Box.Position = UDim2.fromOffset(x, y); o.Box.Size = UDim2.fromOffset(w, h)
+		end
+		local showCorners = s.Box and style == "Corner"
+		if showCorners then
+			local len = math.max(4, math.floor(math.min(w, h) * 0.25))
+			local t = 2
+			local c1, c2 = s.BoxColor, s.Gradient and (s.BoxColor2 or s.BoxColor) or s.BoxColor
+			local cl = o.CornerLines
+			-- Top-left, Top-right, Bottom-left, Bottom-right
+			cl[1].Position = UDim2.fromOffset(x, y); cl[1].Size = UDim2.fromOffset(len, t); cl[1].BackgroundColor3 = c1
+			cl[2].Position = UDim2.fromOffset(x, y); cl[2].Size = UDim2.fromOffset(t, len); cl[2].BackgroundColor3 = c1
+			cl[3].Position = UDim2.fromOffset(x + w - len, y); cl[3].Size = UDim2.fromOffset(len, t); cl[3].BackgroundColor3 = c1
+			cl[4].Position = UDim2.fromOffset(x + w - t, y); cl[4].Size = UDim2.fromOffset(t, len); cl[4].BackgroundColor3 = c1
+			cl[5].Position = UDim2.fromOffset(x, y + h - t); cl[5].Size = UDim2.fromOffset(len, t); cl[5].BackgroundColor3 = c2
+			cl[6].Position = UDim2.fromOffset(x, y + h - len); cl[6].Size = UDim2.fromOffset(t, len); cl[6].BackgroundColor3 = c2
+			cl[7].Position = UDim2.fromOffset(x + w - len, y + h - t); cl[7].Size = UDim2.fromOffset(len, t); cl[7].BackgroundColor3 = c2
+			cl[8].Position = UDim2.fromOffset(x + w - t, y + h - len); cl[8].Size = UDim2.fromOffset(t, len); cl[8].BackgroundColor3 = c2
+			for i = 1, 8 do cl[i].Visible = true end
+		else
+			for i = 1, 8 do o.CornerLines[i].Visible = false end
 		end
 		o.HealthBack.Visible = s.HealthBar
 		if s.HealthBar then
@@ -5270,11 +5343,90 @@ return function(Lib)
 			o.NameLabel.Text = name or ""
 			o.NameLabel.Position = UDim2.fromOffset(x + w / 2, y - 18)
 		end
+		local bottomY = y + h + 4
 		o.DistanceLabel.Visible = s.Distance
 		if s.Distance then
 			o.DistanceLabel.Text = tostring(math.floor((distance or 0) + 0.5)) .. "m"
-			o.DistanceLabel.Position = UDim2.fromOffset(x + w / 2, y + h + 4)
+			o.DistanceLabel.Position = UDim2.fromOffset(x + w / 2, bottomY)
+			bottomY += 13
 		end
+		o.WeaponLabel.Visible = s.Weapon == true and weaponText ~= nil and weaponText ~= ""
+		if o.WeaponLabel.Visible then
+			o.WeaponLabel.Text = weaponText
+			o.WeaponLabel.Position = UDim2.fromOffset(x + w / 2, bottomY)
+		end
+	end
+	local function layoutWorldExtras(o, s, char, cam, sx, sy)
+		sx, sy = sx or 1, sy or 1
+		local c1 = s.BoxColor
+		local c2 = s.Gradient and (s.BoxColor2 or c1) or c1
+		-- 3D Box
+		local show3D = s.Box and s.BoxStyle == "3D" and char ~= nil
+		if show3D then
+			local cf, size = char:GetBoundingBox()
+			local half = size * 0.5
+			local pts = {}
+			local idx = 0
+			for ix = -1, 1, 2 do
+				for iy = -1, 1, 2 do
+					for iz = -1, 1, 2 do
+						idx += 1
+						local p = cam:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
+						pts[idx] = p.Z > 0.05 and Vector2.new(p.X * sx, p.Y * sy) or nil
+					end
+				end
+			end
+			for i, edge in ipairs(BOX_3D_EDGES) do
+				local a, b = pts[edge[1]], pts[edge[2]]
+				if a and b then
+					drawLine2D(o.Box3DLines[i], a.X, a.Y, b.X, b.Y, 1.5, i <= 4 and c1 or (i <= 8 and c2 or c1:Lerp(c2, 0.5)))
+				else
+					o.Box3DLines[i].Visible = false
+				end
+			end
+		else
+			for i = 1, 12 do o.Box3DLines[i].Visible = false end
+		end
+		-- Head Dot
+		local head = s.HeadDot and char and char:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			local p = cam:WorldToViewportPoint(head.Position)
+			if p.Z > 0.05 then
+				o.HeadDot.Position = UDim2.fromOffset(p.X * sx, p.Y * sy)
+				o.HeadDot.Visible = true
+			else
+				o.HeadDot.Visible = false
+			end
+		else
+			o.HeadDot.Visible = false
+		end
+		-- Skeleton (R6 + R15)
+		local used = 0
+		if s.Skeleton and char then
+			local isR15 = char:FindFirstChild("UpperTorso") ~= nil
+			local bones = isR15 and BONES_R15 or BONES_R6
+			local skelColor = c1:Lerp(WHITE, 0.35)
+			for _, pair in ipairs(bones) do
+				local a, b = char:FindFirstChild(pair[1]), char:FindFirstChild(pair[2])
+				if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+					local pa = cam:WorldToViewportPoint(a.Position)
+					local pb = cam:WorldToViewportPoint(b.Position)
+					if pa.Z > 0.05 and pb.Z > 0.05 then
+						used += 1
+						drawLine2D(o.SkeletonLines[used], pa.X * sx, pa.Y * sy, pb.X * sx, pb.Y * sy, 1.5, skelColor)
+					end
+				end
+			end
+		end
+		for i = used + 1, 14 do o.SkeletonLines[i].Visible = false end
+	end
+	local function getTargetStatus(char, hum)
+		if not char then return "" end
+		local tool = char:FindFirstChildOfClass("Tool")
+		local flags = {}
+		if tool then flags[#flags + 1] = tool.Name end
+		if hum and hum.FloorMaterial == Enum.Material.Air then flags[#flags + 1] = "[AIR]" end
+		return table.concat(flags, " ")
 	end
 	--- Draws the tracer as a line that fades in from its start point.
 	local function layoutTracer(o, s, fromX, fromY, toX, toY)
@@ -5286,9 +5438,13 @@ return function(Lib)
 		o.Tracer.Rotation = math.deg(math.atan2(dy, dx))
 	end
 	local function hideParts(o)
-		o.Box.Visible = false; o.Glow.Visible = false; o.HealthBack.Visible = false
+		o.Box.Visible = false; o.Glow.Visible = false; o.HealthBack.Visible = false; o.HeadDot.Visible = false
+		for i = 1, 8 do o.CornerLines[i].Visible = false end
+		for i = 1, 12 do o.Box3DLines[i].Visible = false end
+		for i = 1, 14 do o.SkeletonLines[i].Visible = false end
 		for _, particle in ipairs(o.PreviewParticles) do particle.Visible = false end
-		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false
+		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false; o.WeaponLabel.Visible = false
+		if o.Arrow then o.Arrow.Visible = false end
 	end
 
 	local bulkParts, bulkCFrames = {}, {}
@@ -5312,7 +5468,7 @@ return function(Lib)
 		o.ChamsActive = false
 		o.ChamsParticlesOn = false
 	end
-	local function buildChams(o, needMesh, needParticles)
+	local function buildChams(o, needMesh, needParticles, includeTools)
 		local char = o.Character
 		if not char then clearChams(o); return end
 		if (needMesh or needParticles) and (not o.ChamsFolder or not o.ChamsFolder.Parent) then
@@ -5323,7 +5479,7 @@ return function(Lib)
 			o.ChamsCopies = {}
 			for _, source in ipairs(char:GetDescendants()) do
 				if source:IsA("BasePart") and source.Name ~= "HumanoidRootPart" and source.Transparency < 1
-					and not source:FindFirstAncestorOfClass("Tool") and #o.ChamsCopies < 32 then
+					and (includeTools or not source:FindFirstAncestorOfClass("Tool")) and #o.ChamsCopies < 32 then
 					local copy
 					pcall(function()
 						local was = source.Archivable
@@ -5365,8 +5521,8 @@ return function(Lib)
 		o.ChamsDirty = false
 		o.ChamsVersion = -1
 	end
-	local function updateChams(o, s, show, clock, onScreen, pivotPos)
-		local enabled = show and s.Chams
+	local function updateChams(o, s, show, clock, onScreen, pivotPos, includeTools)
+		local enabled = show and (includeTools and s.SelfChams or s.Chams)
 		if not enabled then
 			if o.ChamsActive then
 				o.ChamsActive = false
@@ -5386,7 +5542,7 @@ return function(Lib)
 		local needMesh = s.ChamsMesh ~= false
 		local needParticles = s.ChamsParticles == true
 		if o.ChamsDirty or (needMesh and not o.ChamsCopies) or (needParticles and (not o.ChamsEmitter or not o.ChamsEmitter.Parent)) then
-			buildChams(o, needMesh, needParticles)
+			buildChams(o, needMesh, needParticles, includeTools)
 		elseif not needMesh and o.ChamsCopies then
 			clearChamsCopies(o)
 		end
@@ -5496,7 +5652,7 @@ return function(Lib)
 		o.Parts = parts
 		o.Dirty = false
 	end
-	local function setCharacter(o, char)
+	local function setCharacter(o, char, includeTools)
 		clearChams(o)
 		for _, c in ipairs(o.CharConns) do c:Disconnect() end
 		o.CharConns = {}
@@ -5505,7 +5661,7 @@ return function(Lib)
 		o.Dirty = true
 		if not char then return end
 		local function onDescendant(inst)
-			if inst:IsA("BasePart") and not inst:FindFirstAncestorOfClass("Tool") then
+			if inst:IsA("BasePart") and (includeTools or not inst:FindFirstAncestorOfClass("Tool")) then
 				o.Dirty = true
 				o.ChamsDirty = true
 			end
@@ -5546,6 +5702,7 @@ return function(Lib)
 			if wasActive then
 				wasActive = false
 				for _, o in pairs(ESP.Objects) do hideParts(o); updateChams(o, s, false, os.clock()) end
+				if ESP.SelfObject then updateChams(ESP.SelfObject, s, false, os.clock(), false, nil, true) end
 			end
 			return
 		end
@@ -5553,6 +5710,7 @@ return function(Lib)
 		local cam = workspace.CurrentCamera
 		if not cam then
 			for _, o in pairs(ESP.Objects) do hideParts(o); updateChams(o, s, false, os.clock()) end
+			if ESP.SelfObject then updateChams(ESP.SelfObject, s, false, os.clock(), false, nil, true) end
 			return
 		end
 		local clock = os.clock()
@@ -5565,6 +5723,13 @@ return function(Lib)
 		local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 		table.clear(bulkParts)
 		table.clear(bulkCFrames)
+		if ESP.SelfObject then
+			local selfObj = ESP.SelfObject
+			local selfChar = selfObj.Character
+			local selfShow = s.SelfChams == true and selfChar ~= nil and selfChar.Parent ~= nil
+			local selfPivot = selfShow and selfChar:GetPivot().Position or nil
+			updateChams(selfObj, s, selfShow, clock, true, selfPivot, true)
+		end
 		for player, o in pairs(ESP.Objects) do
 			local char = o.Character
 			local show = char ~= nil and char.Parent ~= nil
@@ -5632,11 +5797,32 @@ return function(Lib)
 					if y1 - y0 < 3 then y1 = y0 + 3 end
 					drawn = true
 					local w, h = x1 - x0, y1 - y0
-					layoutParts(o, s, x0, y0, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
+					layoutParts(o, s, x0, y0, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance, getTargetStatus(char, hum))
+					layoutWorldExtras(o, s, char, cam, 1, 1)
 					layoutTracer(o, s, vw / 2, vh, (x0 + x1) / 2, y1)
+					if o.Arrow then o.Arrow.Visible = false end
+				else
+					hideParts(o)
+					if o.Arrow and s.OffscreenArrows and pivotPos then
+						local sp = cam:WorldToViewportPoint(pivotPos)
+						local dx, dy = sp.X - vw * 0.5, sp.Y - vh * 0.5
+						if sp.Z < 0 then dx, dy = -dx, -dy end
+						local mag = math.sqrt(dx * dx + dy * dy)
+						if mag > 1e-3 then
+							dx, dy = dx / mag, dy / mag
+							local margin = 42
+							local radiusX, radiusY = max(40, vw * 0.5 - margin), max(40, vh * 0.5 - margin)
+							local ax = math.clamp(vw * 0.5 + dx * radiusX, margin, vw - margin)
+							local ay = math.clamp(vh * 0.5 + dy * radiusY, margin, vh - margin)
+							o.Arrow.Position = UDim2.fromOffset(ax, ay)
+							o.Arrow.Rotation = math.deg(math.atan2(dy, dx)) + 90
+							o.Arrow.Visible = true
+						end
+					end
 				end
+			else
+				hideParts(o)
 			end
-			if not drawn then hideParts(o) end
 		end
 		if #bulkParts > 0 then
 			pcall(workspace.BulkMoveTo, workspace, bulkParts, bulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -5685,6 +5871,14 @@ return function(Lib)
 		if not self.Created then return end
 		self.Created = false; self.Settings.Enabled = false
 		for player in pairs(table.clone(self.Objects)) do removePlayer(player) end
+		if self.SelfObject then
+			clearChams(self.SelfObject)
+			for _, c in ipairs(self.SelfObject.CharConns) do c:Disconnect() end
+			if self.SelfObject.AddedConn then self.SelfObject.AddedConn:Disconnect() end
+			if self.SelfObject.RemovingConn then self.SelfObject.RemovingConn:Disconnect() end
+			pcall(function() self.SelfObject.Highlight:Destroy() end)
+			self.SelfObject = nil
+		end
 		self.Maid:Clean(); self.Gui = nil; wasActive = false
 	end
 
@@ -5699,6 +5893,17 @@ return function(Lib)
 			ESP.Maid:Give(ESP.Gui)
 			ESP.Maid:Give(Players.PlayerAdded:Connect(addPlayer))
 			ESP.Maid:Give(Players.PlayerRemoving:Connect(removePlayer))
+			if LocalPlayer then
+				local selfObj = { Parts = {}, CharConns = {}, Dirty = true }
+				selfObj.Highlight = C("Highlight", {
+					Enabled = false, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+					OutlineTransparency = 0, Parent = ESP.Gui,
+				})
+				selfObj.AddedConn = LocalPlayer.CharacterAdded:Connect(function(char) setCharacter(selfObj, char, true) end)
+				selfObj.RemovingConn = LocalPlayer.CharacterRemoving:Connect(function() setCharacter(selfObj, nil, true) end)
+				setCharacter(selfObj, LocalPlayer.Character, true)
+				ESP.SelfObject = selfObj
+			end
 			local bindName = "LatteESP_" .. U.RandomName()
 			local bound = pcall(function() RunService:BindToRenderStep(bindName, Enum.RenderPriority.Camera.Value + 1, step) end)
 			if bound then
@@ -5784,8 +5989,8 @@ return function(Lib)
 		local rightEdge = C("TextButton", { BackgroundTransparency = 1, Text = "", Position = UDim2.new(1, -6, 0, HEAD), Size = UDim2.new(0, 6, 1, -(HEAD + 18)), ZIndex = 6, Parent = card })
 		local function updateFooter(s)
 			local on = {}
-			for _, k in ipairs({ "Box", "Fill", "Glow", "Name", "HealthBar", "Distance", "Tracer", "Chams" }) do
-				if s[k] then table.insert(on, (k == "HealthBar" and "health" or k:lower())) end
+			for _, k in ipairs({ "Box", "Fill", "Glow", "Skeleton", "HeadDot", "Name", "HealthBar", "Distance", "Weapon", "Tracer", "Chams" }) do
+				if s[k] then table.insert(on, (k == "HealthBar" and "health" or (k == "HeadDot" and "head" or k:lower()))) end
 			end
 			footer.Text = (#on > 0 and table.concat(on, "  ·  ") or "nothing enabled") .. '  <font transparency="0.5">· drag to rotate</font>'
 		end
@@ -5804,7 +6009,7 @@ return function(Lib)
 
 		local model, chamsModel, outlineModel, center, front, distance, modelSize
 		local modelParts, chamsParts = {}, {}
-		local angle, rotating, clock = 0, false, 0
+		local angle, rotating, clock, zoom = 0, false, 0, 1
 		local lastFooterVersion = -1
 
 		local function updateChamsPreview(s, forceColor)
@@ -5877,7 +6082,10 @@ return function(Lib)
 			local w, h = math.floor(maxX - minX), math.floor(maxY - minY)
 			local cx = (minX + maxX) / 2
 			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
-			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25)
+			local weaponStr = getTargetStatus(model, model:FindFirstChildOfClass("Humanoid"))
+			if weaponStr == "" then weaponStr = "Equipped" end
+			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25, weaponStr)
+			layoutWorldExtras(parts, s, model, camera, sx, sy)
 			layoutTracer(parts, s, area.X / 2, area.Y, cx, y + h)
 		end
 
@@ -6034,20 +6242,35 @@ return function(Lib)
 		bindResize(grip, true, true)
 		bindResize(bottomEdge, false, true)
 		bindResize(rightEdge, true, false)
-		-- Drag on the character to turn it yourself.
+		-- Drag on the character to turn it yourself, scroll to zoom.
 		self.Maid:Give(overlay.InputBegan:Connect(function(input)
 			if not U.IsClick(input) then return end
 			local startX, startAngle = input.Position.X, angle
 			rotating = true
 			Lib.Input.BeginDrag(input, function(move) angle = startAngle - (move.Position.X - startX) * 0.012 end, function() rotating = false end, "drag")
 		end))
+		self.Maid:Give(overlay.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseWheel then
+				zoom = math.clamp(zoom - input.Position.Z * 0.12, 0.45, 2.5)
+			end
+		end))
+		if UIS.TouchEnabled then
+			local pinchStart
+			self.Maid:Give(UIS.TouchPinch:Connect(function(_, scale, _, state)
+				if not self.Detached and not isShown(dock) then return end
+				if not U.IsInside(stage, U.MousePos()) then return end
+				if state == Enum.UserInputState.Begin or not pinchStart then pinchStart = zoom end
+				zoom = math.clamp(pinchStart / math.max(scale, 0.1), 0.45, 2.5)
+				if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then pinchStart = nil end
+			end))
+		end
 		self.Maid:Give(RunService.RenderStepped:Connect(function(dt)
 			if self.Destroyed or not model or not center then return end
 			if not self.Detached and not isShown(dock) then return end
 			clock += dt
 			if not rotating and opts.Spin ~= false then angle += dt * 0.45 end
 			local direction = CFrame.Angles(0, angle, 0):VectorToWorldSpace(front)
-			camera.CFrame = CFrame.lookAt(center + direction * distance + Vector3.new(0, modelSize.Y * 0.06, 0), center)
+			camera.CFrame = CFrame.lookAt(center + direction * (distance * zoom) + Vector3.new(0, modelSize.Y * 0.06, 0), center)
 			draw()
 		end))
 		self.Maid:Give(ESP.Changed:Connect(function(s)

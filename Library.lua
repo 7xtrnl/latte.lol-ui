@@ -4957,41 +4957,21 @@ return function(Lib)
 		Settings = {
 			Enabled = false, Box = true, Name = true, HealthBar = true, Distance = false,
 			Tracer = false, Chams = false, TeamCheck = false, MaxDistance = 2000,
-			Glow = true, Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
-			GlowSize = 14, GlowOpacity = 0.65, GlowAnimation = "None", AnimationSpeed = 0.7,
-			FillStyle = "Gradient", DistanceFade = false, FadeStart = 1200, FadeEnd = 2000,
-			OffscreenArrows = false, ArrowSize = 18, ArrowMargin = 36,
-			ArrowColor = Color3.fromRGB(65, 185, 255), ArrowDistance = true,
-			ChamsStyle = "Static", ChamsOutlineColor = Color3.fromRGB(65, 185, 255),
-			ChamsOutlineTransparency = 0.15, ChamsDepthMode = "AlwaysOnTop",
+			Glow = true, GlowRadius = 18, GlowIntensity = 0.95, GlowImage = nil,
+			Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
+			ChamsMaterial = "Neon", ChamsMaterialVariant = "", ChamsReflectance = 0.15,
+			ChamsOutlineTransparency = 0.25, ChamsOutlineColor = Color3.fromRGB(180, 240, 255),
+			ChamsColor2 = Color3.fromRGB(105, 110, 255), ChamsColorMode = "Gradient",
+			ChamsPulse = true, ChamsPulseSpeed = 1.2, ChamsPulseAmount = 0.14,
+			ChamsParticles = false, ChamsParticleTexture = "rbxasset://textures/particles/sparkles_main.dds",
+			ChamsParticleRate = 18, ChamsParticleSize = 0.18, ChamsParticleSpeed = 0.7,
+			ChamsParticleLifetime = 1.2,
 			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
 			ChamsColor = Color3.fromRGB(198, 149, 99),
 			TextColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.6,
 		},
 	}
 	Lib.ESP = ESP
-	-- Pure helpers shared by the live renderer and preview. Opacity is 0..1.
-	local function fadeOpacity(s, distance)
-		if not s.DistanceFade then return 1 end
-		local start = math.max(0, tonumber(s.FadeStart) or 1200)
-		local finish = math.max(start + 1, tonumber(s.FadeEnd) or 2000)
-		return 1 - math.clamp((distance - start) / (finish - start), 0, 1)
-	end
-	local function pulseAt(now, speed)
-		return 0.5 + 0.5 * math.sin(now * math.clamp(tonumber(speed) or 0.7, 0.05, 5) * math.pi * 2)
-	end
-	local function arrowPlacement(dx, dy, width, height, margin)
-		local length = math.sqrt(dx * dx + dy * dy)
-		if length < 0.001 then dx, dy, length = 0, 1, 1 end
-		dx, dy = dx / length, dy / length
-		local mx = math.clamp(margin, 0, math.max(0, width / 2 - 1))
-		local my = math.clamp(margin, 0, math.max(0, height / 2 - 1))
-		local reachX = math.abs(dx) > 0.001 and (width / 2 - mx) / math.abs(dx) or math.huge
-		local reachY = math.abs(dy) > 0.001 and (height / 2 - my) / math.abs(dy) or math.huge
-		local reach = math.min(reachX, reachY)
-		return width / 2 + dx * reach, height / 2 + dy * reach, (math.deg(math.atan2(dy, dx)) + 90) % 360
-	end
-	ESP.Math = { FadeOpacity = fadeOpacity, PulseAt = pulseAt, ArrowPlacement = arrowPlacement }
 	local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 	local LOW, MID, HIGH = Color3.fromRGB(235, 87, 87), Color3.fromRGB(240, 200, 90), Color3.fromRGB(110, 220, 140)
 
@@ -5037,26 +5017,71 @@ return function(Lib)
 		return img
 	end
 
+	-- Analytically baked Gaussian alpha, sliced to keep the fade width constant.
+	-- Custom asset overrides also work without executor file APIs.
+	local GLOW_PNG = "\137\080\078\071\013\010\026\010\000\000\000\013\073\072\068\082\000\000\000\128\000\000\000\128\008\006\000\000\000\195\062\097\203\000\000\011\141\073\068\065\084\120\218\237\155\079\072\149\219\030\134\235\104\167\076\171\221\054\255\166\040\150\040\181\037\180\054\025\027\019\138\012\017\226\160\100\058\017\034\008\131\040\008\132\210\070\053\145\003\226\029\020\052\016\036\048\106\086\019\193\219\076\207\036\176\065\208\168\240\078\028\020\024\113\032\200\065\088\221\223\134\103\113\087\223\253\182\251\219\110\059\151\203\121\133\103\120\078\235\123\223\231\251\173\181\062\107\203\247\239\223\183\136\191\047\127\197\031\178\085\228\197\255\149\000\193\197\255\034\054\133\159\038\197\102\023\239\022\092\000\133\176\077\108\008\151\159\203\051\040\196\255\092\000\191\248\002\175\236\095\061\182\139\188\240\179\220\230\009\177\041\034\108\102\241\126\225\059\140\034\216\041\242\194\229\184\035\032\196\166\136\176\209\242\131\197\251\165\167\023\093\108\148\024\187\096\183\216\016\046\191\018\050\221\025\034\067\080\132\159\038\128\255\214\251\163\222\021\239\151\190\199\136\025\123\141\184\081\010\251\068\036\092\094\113\050\140\145\169\047\131\019\193\223\026\114\158\006\185\150\031\124\235\221\027\095\130\177\049\022\157\126\136\114\163\194\168\052\170\140\106\145\019\085\100\087\065\150\251\200\054\070\214\037\222\068\008\078\131\200\018\228\090\190\255\214\007\139\079\027\091\198\162\211\015\080\107\212\025\245\070\003\028\016\145\112\121\213\147\097\045\153\086\146\113\105\136\008\254\052\136\044\065\062\229\187\081\031\247\138\175\097\193\233\197\055\026\205\198\033\227\176\145\048\090\068\036\018\100\118\136\012\027\201\180\142\140\157\008\113\111\107\216\144\004\081\004\008\150\095\204\031\024\099\044\165\071\212\126\022\119\144\005\167\031\224\136\113\212\072\026\199\141\118\227\132\136\068\059\153\037\201\240\008\153\054\147\113\029\153\087\208\065\140\078\138\051\072\176\033\001\252\003\095\176\252\189\252\193\085\140\167\180\157\077\216\219\198\226\083\070\167\113\202\056\099\116\025\103\069\036\186\200\236\020\025\166\200\180\141\140\155\200\188\150\014\246\209\073\080\130\194\108\183\131\092\202\223\233\149\095\198\031\236\222\250\244\168\106\101\145\029\198\105\163\219\056\103\244\026\231\141\126\227\130\136\068\063\153\245\146\097\055\153\118\144\113\043\153\187\105\080\069\039\123\067\182\131\117\037\136\050\250\183\123\229\199\188\055\191\142\189\041\061\154\142\097\105\122\145\061\044\124\192\024\050\046\025\151\141\097\227\138\136\196\048\153\093\034\195\001\050\237\033\227\020\153\039\232\160\206\155\004\049\079\130\237\217\182\130\040\111\127\017\039\205\061\033\229\183\176\079\157\100\116\253\102\012\026\023\121\144\235\198\136\113\203\024\051\110\139\072\140\145\217\008\025\094\033\211\065\050\062\075\230\073\058\008\074\176\135\206\138\178\077\129\245\222\126\127\244\239\230\196\089\193\190\115\016\251\146\236\081\233\017\213\135\173\105\123\111\024\163\198\029\099\220\152\048\038\141\127\136\072\076\146\217\056\025\142\146\233\048\025\247\145\121\039\029\036\232\164\150\142\226\116\230\111\005\005\081\004\240\223\254\237\222\219\031\099\143\217\207\225\227\016\035\232\036\011\057\143\161\087\141\155\198\093\030\224\190\049\101\060\052\102\140\071\034\018\051\100\054\069\134\019\100\122\147\140\047\146\121\055\029\028\163\147\006\058\042\163\179\018\239\067\081\232\020\200\246\246\023\099\082\041\119\207\058\078\160\173\236\067\103\177\049\189\160\107\140\174\180\181\247\140\105\227\137\241\212\152\053\230\140\127\138\072\204\145\217\083\050\156\038\211\113\050\190\070\230\125\116\144\162\147\038\058\170\164\179\221\129\091\065\193\122\002\100\218\251\221\219\095\195\152\105\225\036\122\154\253\104\008\043\211\011\251\221\120\128\197\207\140\231\198\130\241\194\088\052\094\138\072\044\146\217\002\025\062\035\211\007\100\060\070\230\067\116\112\154\078\090\232\168\038\100\010\132\158\005\194\004\008\158\252\227\222\219\223\204\093\180\131\019\233\032\251\210\077\236\076\047\240\049\246\206\243\032\175\141\055\198\146\241\047\017\137\037\050\123\077\134\243\100\250\152\140\199\201\124\152\014\122\232\164\141\142\220\020\136\135\220\008\214\021\032\056\254\221\201\191\154\253\037\225\189\253\189\140\161\027\236\079\247\176\052\189\208\063\140\087\198\091\099\217\120\111\172\024\031\068\036\086\200\108\153\012\095\145\233\044\025\223\035\243\027\116\208\235\077\129\004\093\085\123\055\130\140\219\064\038\001\252\241\095\206\233\178\145\079\146\041\014\031\003\092\079\070\057\164\076\051\170\230\089\112\218\226\119\198\071\227\147\241\217\088\021\145\248\076\102\031\201\112\137\076\231\201\120\154\204\071\233\096\128\078\082\116\212\072\103\229\033\219\064\070\001\130\251\191\251\234\087\225\141\255\163\092\061\206\177\255\092\231\154\114\159\195\202\115\070\214\091\022\254\039\015\244\197\088\051\190\138\072\172\145\217\042\025\190\035\211\069\050\126\066\230\119\232\096\136\078\058\233\200\109\003\021\222\215\193\224\057\224\007\001\130\215\191\224\254\095\207\053\035\201\247\233\094\190\082\141\176\031\077\113\098\093\096\223\090\198\222\085\030\230\219\119\253\228\250\243\141\236\086\201\114\153\108\023\200\122\138\236\071\232\162\151\110\146\116\085\159\225\028\240\195\065\112\189\003\160\187\254\085\177\167\028\102\143\057\195\029\244\050\095\171\038\184\179\206\114\114\125\195\254\245\009\139\253\242\245\143\049\162\225\075\240\133\044\223\147\237\011\178\126\072\246\183\232\226\060\221\028\167\171\006\186\043\245\062\010\253\215\065\048\138\000\254\001\176\157\223\084\245\115\002\029\227\171\213\012\119\215\069\246\171\021\246\177\053\149\159\183\004\107\100\185\066\182\139\100\061\067\246\099\116\209\079\055\237\129\131\096\094\002\184\027\192\001\238\152\039\248\240\112\129\195\199\109\062\093\062\226\003\198\075\174\049\031\024\093\095\085\126\222\018\124\037\203\015\100\251\146\172\031\145\253\109\186\184\064\055\039\232\234\128\119\019\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\021\041\001\084\166\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\063\091\128\082\254\039\013\070\194\104\055\186\140\126\099\216\024\051\038\141\025\099\206\088\052\150\140\021\227\179\177\246\253\063\063\042\052\247\242\191\147\225\103\050\093\034\227\057\050\159\164\131\097\058\233\162\163\004\157\085\211\097\094\002\084\241\063\059\108\028\055\206\024\231\141\203\198\045\099\194\120\104\204\026\047\140\055\198\123\227\147\241\197\248\038\009\054\092\254\055\050\252\068\166\111\200\120\150\204\039\232\224\050\157\156\161\163\195\116\086\149\171\000\133\158\000\187\140\184\081\105\212\027\135\140\164\113\202\232\053\046\025\035\198\184\049\101\060\053\022\140\215\198\178\241\145\209\181\022\144\064\063\209\126\190\145\221\042\089\046\147\237\002\089\079\145\253\008\093\244\210\077\146\174\234\233\046\078\151\078\128\194\048\001\182\120\002\252\106\020\241\031\237\053\042\140\058\163\217\056\106\116\026\231\140\033\227\186\113\199\184\111\060\049\158\051\162\222\026\239\140\063\121\128\047\060\204\087\017\137\053\050\091\037\195\119\100\186\072\198\079\200\252\014\029\012\209\073\039\029\053\211\089\005\029\238\162\211\095\061\001\182\004\005\072\027\081\224\009\080\098\196\140\114\163\214\104\052\142\024\041\163\219\024\224\240\049\202\040\154\054\158\025\243\198\043\246\171\119\216\251\137\125\108\085\068\226\051\153\125\036\195\037\050\157\039\227\105\050\031\165\131\001\058\073\209\081\035\157\149\211\097\137\039\064\129\123\251\215\019\096\135\081\108\236\241\110\002\238\032\152\222\099\078\051\114\046\026\055\140\187\198\061\078\166\233\253\233\015\022\252\150\209\245\158\067\204\007\017\137\021\050\091\038\195\087\100\058\075\198\247\200\252\006\029\244\210\201\241\192\001\112\031\029\022\211\105\086\001\130\007\065\255\028\224\182\129\054\163\195\232\049\006\057\129\222\100\063\122\096\060\102\161\243\140\172\215\028\094\150\184\198\136\236\044\145\217\107\050\156\039\211\199\100\060\078\230\195\116\208\067\039\109\222\248\015\219\255\127\056\000\102\018\160\048\100\027\040\051\106\140\131\220\049\221\020\248\141\253\231\042\215\145\223\089\224\035\070\213\115\014\045\047\120\144\151\034\018\139\100\182\064\134\207\200\244\001\025\143\145\249\016\029\184\183\191\133\142\106\232\044\056\254\011\215\019\032\211\054\224\174\131\110\010\052\025\173\236\055\233\015\015\125\140\161\107\044\108\156\017\053\205\097\229\041\246\206\241\001\067\100\103\142\204\158\146\225\052\153\142\147\241\053\050\239\163\131\020\157\052\121\111\191\187\254\101\028\255\153\004\240\175\131\193\041\176\159\253\037\125\205\056\102\156\228\240\113\158\005\093\101\052\221\229\144\114\159\235\202\067\062\092\060\018\145\152\033\179\041\050\156\032\211\155\100\124\145\204\187\233\224\024\157\052\208\081\240\237\223\030\246\246\135\009\016\054\005\220\071\161\056\215\138\090\198\076\130\059\103\039\011\233\099\036\013\115\056\025\229\154\050\206\003\076\242\233\082\100\103\146\204\198\201\112\148\076\135\201\184\143\204\059\233\032\065\039\181\116\020\247\062\254\100\124\251\215\019\032\236\044\224\110\004\085\140\153\070\246\156\036\022\158\101\063\026\196\208\043\220\081\071\248\090\053\198\119\107\145\157\049\050\027\033\195\043\100\058\072\198\103\201\060\073\007\141\116\082\229\157\252\215\221\251\215\019\192\159\002\193\027\065\044\068\130\004\035\040\197\097\164\135\107\201\000\182\094\226\083\229\048\015\034\178\051\076\102\151\200\112\128\076\123\200\056\069\230\137\144\242\099\033\039\255\208\183\063\155\000\254\020\216\225\073\176\151\061\198\073\112\144\253\167\149\147\104\007\139\236\230\235\084\047\251\085\063\191\177\018\217\233\039\179\094\050\236\038\211\014\050\110\037\243\131\094\249\101\222\087\063\127\244\103\124\251\215\019\032\147\004\197\158\004\110\018\212\114\248\104\098\028\181\177\200\020\123\212\041\126\073\209\197\232\018\217\233\034\179\083\100\152\034\211\054\050\110\034\243\090\239\205\119\229\023\071\045\063\155\000\193\173\032\040\129\219\014\042\056\121\186\105\208\204\104\058\194\119\233\036\139\111\231\119\213\034\059\237\100\150\036\195\035\100\218\236\189\245\251\201\222\031\251\126\249\235\142\254\092\004\008\147\192\109\007\123\056\113\150\113\247\172\097\113\013\236\077\205\140\170\195\060\064\139\136\068\130\204\014\145\097\035\153\214\145\113\037\153\199\233\032\056\246\253\242\243\018\032\155\004\037\092\055\098\124\120\112\034\084\051\158\234\248\181\100\003\028\016\145\112\121\213\147\097\045\153\186\226\075\201\124\055\029\108\168\252\168\002\004\037\112\103\002\247\161\040\040\066\156\177\084\206\136\170\100\159\170\022\057\081\069\118\021\100\185\143\108\131\197\187\015\061\110\207\143\092\126\046\002\248\018\184\131\161\063\013\138\216\127\074\188\173\033\198\193\036\142\177\165\060\132\200\142\203\043\078\134\049\111\212\151\144\117\081\224\173\247\015\124\091\163\246\186\145\191\174\228\036\008\078\131\029\222\068\240\101\216\133\177\034\119\118\005\074\223\233\021\031\124\235\127\201\165\248\124\004\008\078\003\095\132\160\012\078\008\177\113\138\066\074\015\043\126\235\070\186\204\247\047\047\134\137\176\205\091\164\019\066\108\028\063\203\109\155\085\252\102\009\016\038\130\147\193\009\225\164\016\185\083\232\021\094\224\229\155\119\241\155\045\064\080\132\160\016\034\063\130\185\110\090\103\127\197\223\113\223\042\242\226\167\246\163\127\132\241\055\231\223\184\174\157\181\202\107\216\089\000\000\000\000\073\069\078\068\174\066\096\130"
+	local PARTICLE_PNG = "\137\080\078\071\013\010\026\010\000\000\000\013\073\072\068\082\000\000\000\064\000\000\000\064\008\006\000\000\000\170\105\113\222\000\000\005\199\073\068\065\084\120\218\237\155\075\104\084\073\020\134\213\025\103\204\195\036\029\053\221\233\193\116\094\029\147\056\038\105\197\038\015\020\131\244\224\131\064\030\162\096\160\113\200\034\132\008\033\102\099\064\012\174\122\033\066\147\069\178\018\017\023\089\005\036\004\055\226\070\002\179\113\211\100\037\130\048\184\010\100\037\012\008\194\100\206\133\175\160\230\078\221\228\246\043\163\116\045\190\069\042\085\167\234\063\231\212\169\234\238\123\015\236\236\236\028\216\103\014\238\193\190\174\231\255\022\235\151\239\202\001\007\139\204\055\235\000\191\002\014\237\193\190\058\162\216\194\015\021\136\162\057\098\191\132\255\144\035\069\119\068\161\197\123\137\254\209\192\097\023\166\062\094\206\040\152\019\010\037\222\036\220\036\246\039\159\152\156\226\215\017\069\117\064\054\194\221\162\127\134\035\123\160\250\121\057\195\143\035\138\226\000\047\241\038\225\186\104\071\084\025\148\067\133\007\234\255\170\255\017\131\051\188\028\145\147\019\010\041\222\075\184\018\092\041\028\021\170\052\170\065\111\059\074\223\010\205\025\094\142\200\219\009\249\138\119\071\093\009\119\139\118\068\214\008\001\161\022\142\185\080\237\001\250\086\027\156\161\059\194\157\013\057\057\033\095\241\135\013\017\087\194\171\052\209\142\192\227\066\157\016\132\144\011\213\094\071\223\099\154\051\170\052\071\148\121\056\034\039\039\020\082\124\185\075\120\173\038\218\017\024\022\126\017\078\010\013\016\001\245\247\073\250\132\025\163\156\081\235\114\068\121\161\156\080\008\241\042\234\042\213\085\196\157\197\215\035\200\017\215\040\052\011\173\066\084\104\115\017\229\127\205\244\109\096\108\061\182\084\070\168\173\161\178\033\047\039\248\113\064\054\226\157\072\157\032\122\074\120\051\226\078\009\157\194\175\066\151\208\237\162\139\255\117\210\055\202\088\229\136\016\182\107\243\112\130\047\007\152\162\175\087\123\147\248\026\045\234\097\082\185\009\017\029\194\025\161\071\056\039\196\133\094\161\079\232\135\062\218\226\244\233\097\076\007\054\154\176\025\214\178\161\198\195\009\238\211\097\215\044\200\037\250\106\207\187\197\007\137\148\179\167\091\132\118\068\196\016\230\008\189\032\012\010\151\133\132\240\027\036\104\027\164\079\063\099\098\216\104\199\102\132\057\130\006\039\168\154\144\085\022\248\141\190\158\250\170\224\169\180\215\197\055\018\177\078\210\250\188\048\032\092\066\228\085\097\072\024\022\070\133\049\024\165\109\136\062\009\198\012\096\163\027\155\081\230\208\157\160\182\131\042\140\166\173\224\153\005\217\068\095\079\253\074\109\207\215\185\196\159\038\114\078\074\095\068\204\117\097\068\184\041\220\022\146\194\029\225\119\184\067\219\109\250\140\048\038\129\141\094\108\158\118\057\161\078\171\009\149\030\091\097\215\044\200\037\250\021\028\071\001\138\082\152\212\084\226\207\178\167\157\116\190\066\100\111\033\112\066\152\018\238\010\051\194\044\204\208\054\069\159\036\099\134\177\049\136\205\179\154\019\034\204\125\130\181\084\105\091\193\119\022\100\027\125\117\214\171\125\031\162\056\181\144\162\049\077\252\053\210\123\028\081\211\194\061\225\190\240\064\088\016\030\193\002\109\247\233\051\205\152\113\108\092\211\156\016\099\174\022\230\014\105\245\064\221\017\124\103\193\110\014\216\045\250\122\234\055\081\164\186\073\085\037\254\006\145\156\036\202\243\136\077\009\079\132\180\176\008\105\218\082\244\153\103\204\036\054\110\104\078\232\101\174\118\230\214\183\066\054\089\240\047\007\248\169\252\101\090\244\143\115\065\105\032\029\207\080\172\046\146\178\099\044\220\073\233\057\225\033\226\028\161\203\194\083\225\185\240\002\158\211\182\076\159\020\099\230\176\145\196\230\021\230\056\207\156\081\214\080\207\154\106\092\181\096\207\019\193\111\250\235\149\063\160\069\191\153\179\058\070\197\078\176\111\199\137\222\028\233\253\088\088\018\158\009\043\194\170\176\038\172\195\026\109\043\244\089\098\204\002\054\038\177\057\204\028\003\204\217\193\026\084\022\004\012\039\066\078\014\112\167\191\186\244\084\107\123\095\143\126\156\099\235\058\197\107\130\020\126\136\144\101\034\237\136\124\037\188\017\222\010\027\240\150\182\087\244\121\193\152\199\216\152\197\230\045\230\184\196\156\122\022\132\180\099\081\093\142\246\220\006\126\028\096\074\255\048\071\209\041\110\109\253\068\102\132\116\157\102\031\167\136\166\035\232\165\240\026\193\239\132\140\176\009\025\218\054\232\243\146\049\075\216\152\199\102\146\057\018\204\217\195\026\026\089\147\159\109\144\149\003\244\234\111\074\255\078\174\174\023\184\192\220\036\082\247\040\102\105\082\122\021\097\127\032\246\189\240\081\248\019\062\210\150\161\207\107\198\060\195\198\035\108\078\048\199\085\230\060\199\026\188\182\129\233\052\248\143\003\252\238\127\085\253\131\028\063\173\124\120\137\083\157\135\184\200\076\113\156\165\072\227\021\082\123\003\129\031\132\079\194\150\176\013\091\180\125\160\207\006\099\086\176\145\194\230\020\115\012\049\103\156\053\180\178\166\160\118\026\248\170\003\126\029\080\225\114\128\218\255\093\028\075\151\041\080\073\046\052\015\056\214\158\018\201\055\164\248\123\132\058\162\063\011\127\193\103\218\062\209\231\029\099\086\177\241\004\155\119\153\099\152\057\123\089\131\170\003\065\143\227\048\039\007\152\206\127\189\000\182\113\030\247\177\039\071\185\210\206\080\189\211\028\111\107\020\185\012\169\190\133\224\047\194\087\248\066\219\022\125\050\140\089\195\070\026\155\051\204\049\202\156\125\172\161\205\085\008\077\247\129\188\029\160\159\000\017\205\001\253\124\162\027\227\094\063\203\158\093\164\144\173\147\210\155\236\247\109\162\238\008\255\027\190\210\182\077\159\077\198\172\099\099\017\155\179\204\049\198\156\253\154\003\034\134\147\192\058\160\144\014\040\185\045\080\242\069\176\100\142\193\146\191\008\217\171\176\253\048\100\063\014\219\047\068\074\254\043\049\251\165\168\253\090\220\254\048\098\127\026\179\063\142\218\159\199\237\003\018\246\017\025\251\144\148\125\076\206\062\040\105\031\149\181\015\075\219\199\229\237\011\019\246\149\025\251\210\148\125\109\206\190\056\105\095\157\181\047\079\151\194\235\243\255\000\193\193\205\108\181\137\075\157\000\000\000\000\073\069\078\068\174\066\096\130"
+	local effectAssets = {}
+	local function effectImage(kind, bytes, fallback)
+		if effectAssets[kind] then return effectAssets[kind] end
+		local result = fallback
+		pcall(function()
+			local getAsset = (type(getcustomasset) == "function" and getcustomasset) or (type(getsynasset) == "function" and getsynasset)
+			if not getAsset or type(writefile) ~= "function" then return end
+			if isfolder and not isfolder(Lib.Folder) then makefolder(Lib.Folder) end
+			if isfolder and not isfolder(assetFolder()) then makefolder(assetFolder()) end
+			local path = assetFolder() .. "/esp-" .. kind .. "-v2.png"
+			writefile(path, bytes)
+			local asset = getAsset(path)
+			if type(asset) == "string" and asset ~= "" then result = asset end
+		end)
+		effectAssets[kind] = result
+		return result
+	end
+	local function glowImage()
+		local custom = ESP.Settings.GlowImage
+		if type(custom) == "string" and custom ~= "" then return custom end
+		return effectImage("halo", GLOW_PNG, "")
+	end
+	-- Material names are validated rather than indexing Enum with arbitrary input.
+	local function chamsMaterial(s)
+		local name = tostring(s.ChamsMaterial or "Neon")
+		for _, material in ipairs(Enum.Material:GetEnumItems()) do
+			if material.Name == name then return material end
+		end
+		return Enum.Material.Neon
+	end
+	local function chamsStyle(s, clock, height)
+		local first, second = s.ChamsColor, s.ChamsColor2 or s.ChamsColor
+		local color = first
+		if s.ChamsColorMode == "Rainbow" then
+			color = Color3.fromHSV((clock * 0.12 + (height or 0) * 0.18) % 1, 0.8, 1)
+		elseif s.ChamsColorMode == "Gradient" then
+			color = first:Lerp(second, math.clamp(height or 0.5, 0, 1))
+		end
+		local transparency = math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
+		if s.ChamsPulse then
+			local amount = math.clamp(tonumber(s.ChamsPulseAmount) or 0.14, 0, 0.5)
+			local speed = math.clamp(tonumber(s.ChamsPulseSpeed) or 1.2, 0, 5)
+			-- Pulse never makes a fully transparent or fully opaque setting leak.
+			transparency = math.clamp(transparency + math.sin(clock * speed * math.pi * 2) * amount * math.min(transparency, 1 - transparency), 0, 1)
+		end
+		return color, transparency
+	end
+
 	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
-	local function buildParts(parent)
-		local o = { Version = -1 }
+	local function buildParts(parent, preview)
+		local o = { Version = -1, Preview = preview == true, PreviewParticles = {} }
+		o.Glow = C("ImageLabel", { BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(36, 36, 92, 92), ImageTransparency = 1, Visible = false, Parent = parent })
+		o.GlowGradient = C("UIGradient", { Rotation = 90, Parent = o.Glow })
+		-- Used in ViewportFrame previews, where Roblox does not render ParticleEmitters.
+		for i = 1, preview and 24 or 0 do
+			o.PreviewParticles[i] = C("ImageLabel", { BackgroundTransparency = 1, Image = "", ImageTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
+		end
 		o.Box = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Visible = false, Parent = parent })
 		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = o.Box })
-		-- Nested, low-opacity strokes approximate a soft halo without external textures.
-		-- These are siblings of the box: clipping fill animations never cuts off the glow.
-		o.GlowLayers = {}
-		for i = 1, 10 do
-			local frame = C("Frame", { BackgroundTransparency = 1, Visible = false, Parent = parent })
-			C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = frame })
-			local stroke = C("UIStroke", { Color = WHITE, Thickness = 2, Transparency = 1, Parent = frame })
-			local gradient = C("UIGradient", { Rotation = 90, Parent = stroke })
-			o.GlowLayers[i] = { Frame = frame, Stroke = stroke, Gradient = gradient }
-		end
-		o.FillCanvas = C("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), Parent = o.Box })
-		o.FillSolid = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = o.FillCanvas })
-		o.FillGradient = C("UIGradient", { Rotation = 90, Parent = o.FillSolid })
-		o.Scanline = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0.18, 0), Parent = o.FillCanvas })
-		o.ScanGradient = C("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }), Parent = o.Scanline })
 		o.FillBottom = fillLayer(o.Box, false) -- second colour, strongest at the feet
 		o.FillTop = fillLayer(o.Box, true)     -- first colour, strongest at the head
 		o.BoxStroke = C("UIStroke", { Color = WHITE, Thickness = 1.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = o.Box })
@@ -5072,10 +5097,6 @@ return function(Lib)
 		o.NameLabel = espText(parent, 12)
 		o.NameGradient = C("UIGradient", { Parent = o.NameLabel })
 		o.DistanceLabel = espText(parent, 11)
-		o.Arrow = C("TextLabel", { Text = "▲", Font = Enum.Font.GothamBold, TextSize = 18, TextColor3 = WHITE,
-			BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(32, 32), Visible = false, Parent = parent })
-		o.ArrowStroke = C("UIStroke", { Color = BLACK, Thickness = 1, Transparency = 0.3, Parent = o.Arrow })
-		o.ArrowLabel = espText(parent, 11)
 		return o
 	end
 	--- Pushes colours into the pieces; only does work after a setting changed.
@@ -5086,8 +5107,14 @@ return function(Lib)
 		local second = s.Gradient and (s.BoxColor2 or first) or first
 		local colors = ColorSequence.new(first, second)
 		o.BoxGradient.Color = colors; o.TracerGradient.Color = colors
-		for _, layer in ipairs(o.GlowLayers) do layer.Gradient.Color = colors end
-		o.FillGradient.Color = colors
+		o.GlowGradient.Color = colors
+		o.Glow.Image = s.Glow and glowImage() or ""
+		o.Glow.ImageTransparency = 1 - math.clamp(tonumber(s.GlowIntensity) or 0.95, 0, 1)
+		o.BoxStroke.Thickness = s.Glow and 1.8 or 1.5
+		if o.Preview and s.ChamsParticles then
+			local image = effectImage("particle", PARTICLE_PNG, "rbxasset://textures/particles/sparkles_main.dds")
+			for _, particle in ipairs(o.PreviewParticles) do particle.Image = image end
+		end
 		local image = s.Fill and getFillImage() or ""
 		if type(s.FillImage) == "string" and s.FillImage:match("^https?://") and s.Fill then
 			task.spawn(function()
@@ -5100,81 +5127,38 @@ return function(Lib)
 		local strength = math.clamp(tonumber(s.FillTransparency) or 0.75, 0, 1)
 		o.FillBottom.ImageTransparency = strength
 		o.FillTop.ImageTransparency = math.min(1, strength + 0.12)
-		o.FillBottom.Visible = s.Fill and (s.FillStyle or "Gradient") == "Gradient"; o.FillTop.Visible = o.FillBottom.Visible
+		o.FillBottom.Visible = s.Fill; o.FillTop.Visible = s.Fill
 		o.NameGradient.Color = s.Gradient and ColorSequence.new(WHITE:Lerp(first, 0.35), WHITE:Lerp(second, 0.75)) or ColorSequence.new(s.TextColor)
 		o.Box.BackgroundTransparency = 1
 		o.HealthGlow.Enabled = false
 		o.DistanceLabel.TextColor3 = s.TextColor; o.DistanceLabel.TextTransparency = 0.25
 	end
-	local function chamsAppearance(s, now, distance)
-		local color = s.ChamsColor
-		local opacity = 1 - math.clamp(tonumber(s.ChamsTransparency) or 0.6, 0, 1)
-		if s.ChamsStyle == "Rainbow" then
-			color = Color3.fromHSV((now * math.clamp(tonumber(s.AnimationSpeed) or 0.7, 0.05, 5) * 0.2) % 1, 0.75, 1)
-		elseif s.ChamsStyle == "Breathe" then
-			opacity *= 0.35 + 0.65 * pulseAt(now, s.AnimationSpeed)
-		elseif s.ChamsStyle == "Color shift" then
-			color = color:Lerp(s.ChamsOutlineColor or color, pulseAt(now, s.AnimationSpeed))
-		end
-		local outline = s.ChamsOutlineColor or color
-		local outlineOpacity = 1 - math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.15, 0, 1)
-		if s.ChamsStyle == "Outline only" then opacity = 0 end
-		local alpha = fadeOpacity(s, distance)
-		return color, 1 - opacity * alpha, outline, 1 - outlineOpacity * alpha
-	end
-	local function animateParts(o, s, x, y, w, h, distance)
-		local now = os.clock()
-		local alpha = fadeOpacity(s, distance)
-		local glow = math.clamp(tonumber(s.GlowOpacity) or 0.65, 0, 1)
-		if s.GlowAnimation == "Pulse" then glow *= 0.4 + 0.6 * pulseAt(now, s.AnimationSpeed) end
-		o.BoxStroke.Transparency = 1 - alpha
-		local spread = math.clamp(tonumber(s.GlowSize) or 14, 2, 40)
-		for i, layer in ipairs(o.GlowLayers) do
-			local t = i / #o.GlowLayers
-			local pad = spread * t
-			layer.Frame.Visible = s.Box and s.Glow and alpha > 0
-			layer.Frame.Position = UDim2.fromOffset(x - pad, y - pad)
-			layer.Frame.Size = UDim2.fromOffset(w + pad * 2, h + pad * 2)
-			layer.Stroke.Thickness = spread / #o.GlowLayers + 1
-			layer.Stroke.Transparency = 1 - (1 - t) ^ 1.7 * glow * alpha * 0.42
-			layer.Gradient.Rotation = s.GlowAnimation == "Rotate" and (now * (tonumber(s.AnimationSpeed) or 0.7) * 90) % 360 or 90
-		end
-		local style = s.FillStyle or "Gradient"
-		local fillOpacity = (1 - math.clamp(tonumber(s.FillTransparency) or 0.75, 0, 1)) * alpha
-		o.FillBottom.ImageTransparency = 1 - fillOpacity
-		o.FillTop.ImageTransparency = 1 - math.max(0, fillOpacity - 0.12 * alpha)
-		o.FillSolid.Visible = s.Fill and style ~= "Gradient"
-		o.FillGradient.Enabled = style ~= "Solid"
-		if style == "Pulse" then fillOpacity *= 0.25 + 0.75 * pulseAt(now, s.AnimationSpeed) end
-		o.FillSolid.BackgroundColor3 = s.BoxColor
-		o.FillSolid.BackgroundTransparency = 1 - fillOpacity
-		if style == "Rainbow" then
-			local hue = (now * (tonumber(s.AnimationSpeed) or 0.7) * 0.2) % 1
-			o.FillSolid.BackgroundColor3 = WHITE
-			o.FillGradient.Color = ColorSequence.new(Color3.fromHSV(hue, 0.7, 1), Color3.fromHSV((hue + 0.18) % 1, 0.7, 1))
-		else
-			o.FillSolid.BackgroundColor3 = style == "Solid" and s.BoxColor or WHITE
-		end
-		o.Scanline.Visible = s.Fill and style == "Scanline"
-		o.Scanline.BackgroundColor3 = s.BoxColor2 or s.BoxColor
-		o.Scanline.BackgroundTransparency = 1 - math.min(1, fillOpacity * 2)
-		o.Scanline.Position = UDim2.fromScale(0, (now * (tonumber(s.AnimationSpeed) or 0.7)) % 1.18 - 0.18)
-		o.HealthBack.BackgroundTransparency = 1 - 0.65 * alpha
-		o.HealthFill.BackgroundTransparency = 1 - alpha
-		o.HealthGlow.Enabled = s.Glow and s.HealthBar
-		o.HealthGlow.Transparency = 1 - 0.2 * glow * alpha
-		o.Tracer.BackgroundTransparency = 1 - alpha
-		for _, label in ipairs({ o.NameLabel, o.DistanceLabel }) do
-			label.TextTransparency = 1 - alpha * (label == o.DistanceLabel and 0.75 or 1)
-			for _, child in ipairs(label:GetChildren()) do
-				if child:IsA("UIStroke") then child.Transparency = 1 - 0.65 * alpha end
-			end
-		end
-	end
 	--- Lays the pieces out around a screen rectangle (x, y = top-left corner in pixels).
 	local function layoutParts(o, s, x, y, w, h, name, health, distance)
 		applyStyle(o, s)
 		o.Box.Visible = s.Box
+		o.Glow.Visible = s.Box and s.Glow and o.Glow.Image ~= ""
+		if o.Glow.Visible then
+			local radius = math.clamp(tonumber(s.GlowRadius) or 18, 2, 48)
+			radius = math.min(radius, w * 0.45, h * 0.45)
+			o.Glow.Position = UDim2.fromOffset(x - radius, y - radius)
+			o.Glow.Size = UDim2.fromOffset(w + radius * 2, h + radius * 2)
+			o.Glow.SliceScale = radius / 24
+		end
+		local clock = os.clock()
+		local count = math.clamp(math.floor(tonumber(s.ChamsParticleRate) or 18), 0, 24)
+		for i, particle in ipairs(o.PreviewParticles) do
+			particle.Visible = o.Preview == true and s.Chams and s.ChamsParticles and i <= count
+			if particle.Visible then
+				local phase = (clock * math.clamp(tonumber(s.ChamsParticleSpeed) or 0.7, 0, 5) * 0.35 + i * 0.618034) % 1
+				local side = math.sin(i * 12.9898) * 0.5 + 0.5
+				particle.Position = UDim2.fromOffset(x + w * side + math.sin(clock + i) * 8, y + h * (1 - phase))
+				local size = math.clamp(tonumber(s.ChamsParticleSize) or 0.18, 0.02, 2) * 45
+				particle.Size = UDim2.fromOffset(size, size)
+				particle.ImageColor3 = chamsStyle(s, clock, phase)
+				particle.ImageTransparency = 1 - math.sin(phase * math.pi) * 0.8
+			end
+		end
 		if s.Box then
 			o.Box.Position = UDim2.fromOffset(x, y); o.Box.Size = UDim2.fromOffset(w, h)
 		end
@@ -5207,37 +5191,109 @@ return function(Lib)
 		o.Tracer.Rotation = math.deg(math.atan2(dy, dx))
 	end
 	local function hideParts(o)
-		o.Box.Visible = false; o.HealthBack.Visible = false
+		o.Box.Visible = false; o.Glow.Visible = false; o.HealthBack.Visible = false
+		for _, particle in ipairs(o.PreviewParticles) do particle.Visible = false end
 		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false
-		o.Arrow.Visible = false; o.ArrowLabel.Visible = false
-		for _, layer in ipairs(o.GlowLayers) do layer.Frame.Visible = false end
 	end
 
-	local function drawArrow(o, s, cam, position, distance)
-		if not s.OffscreenArrows then return end
-		local view = cam.ViewportSize
-		local projected = cam:WorldToViewportPoint(position)
-		local dx, dy = projected.X - view.X / 2, projected.Y - view.Y / 2
-		if projected.Z <= 0 then dx, dy = -dx, -dy end
-		local size = math.clamp(tonumber(s.ArrowSize) or 18, 8, 36)
-		local margin = math.max(size + 18, tonumber(s.ArrowMargin) or 36)
-		local x, y, rotation = arrowPlacement(dx, dy, view.X, view.Y, margin)
-		local alpha = fadeOpacity(s, distance)
-		o.Arrow.Visible = alpha > 0
-		o.Arrow.Position = UDim2.fromOffset(x, y); o.Arrow.Rotation = rotation
-		o.Arrow.TextSize = size; o.Arrow.TextColor3 = s.ArrowColor or s.BoxColor
-		o.Arrow.TextTransparency = 1 - alpha; o.ArrowStroke.Transparency = 1 - 0.7 * alpha
-		o.ArrowLabel.Visible = s.ArrowDistance and alpha > 0
-		o.ArrowLabel.Text = tostring(math.floor(distance + 0.5)) .. "m"
-		-- Offset inward, not past the viewport edge; label remains upright.
-		local ux, uy = x - view.X / 2, y - view.Y / 2
-		local length = math.max(1, math.sqrt(ux * ux + uy * uy))
-		o.ArrowLabel.Position = UDim2.fromOffset(x - ux / length * 30, y - uy / length * 30 - 7)
-		o.ArrowLabel.Size = UDim2.fromOffset(60, 14)
-		o.ArrowLabel.TextTransparency = 1 - alpha
-		for _, child in ipairs(o.ArrowLabel:GetChildren()) do
-			if child:IsA("UIStroke") then child.Transparency = 1 - 0.65 * alpha end
+	local function clearChams(o)
+		if o.ChamsFolder then o.ChamsFolder:Destroy() end
+		if o.ChamsAttachment then o.ChamsAttachment:Destroy() end
+		o.ChamsFolder, o.ChamsCopies, o.ChamsEmitter, o.ChamsAttachment = nil, nil, nil, nil
+		o.ChamsVersion = -1
+	end
+	local function buildChams(o)
+		clearChams(o)
+		local char = o.Character
+		if not char then return end
+		o.ChamsFolder = C("Folder", { Name = "LatteChams", Parent = workspace })
+		o.ChamsCopies = {}
+		for _, source in ipairs(char:GetDescendants()) do
+			if source:IsA("BasePart") and source.Name ~= "HumanoidRootPart" and source.Transparency < 1
+				and not source:FindFirstAncestorOfClass("Tool") and #o.ChamsCopies < 64 then
+				local copy
+				pcall(function()
+					local was = source.Archivable
+					source.Archivable = true
+					local ok, result = pcall(function() return source:Clone() end)
+					source.Archivable = was
+					if ok then copy = result end
+				end)
+				if copy then
+					-- Keep mesh geometry, strip joints, scripts, decals, emitters and attachments.
+					for _, child in ipairs(copy:GetDescendants()) do
+						if child:IsA("SpecialMesh") then child.TextureId = "" else child:Destroy() end
+					end
+					if copy:IsA("MeshPart") then copy.TextureID = "" end
+					copy.Anchored = true; copy.CanCollide = false; copy.CanTouch = false; copy.CanQuery = false
+					copy.CastShadow = false; copy.Massless = true; copy.Transparency = 1
+					copy.Size = source.Size + Vector3.new(0.012, 0.012, 0.012)
+					copy.Parent = o.ChamsFolder
+					table.insert(o.ChamsCopies, { Source = source, Copy = copy })
+				end
+			end
 		end
+		local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChildWhichIsA("BasePart", true)
+		if root then
+			o.ChamsAttachment = C("Attachment", { Name = "LatteChamsParticles", Parent = root })
+			o.ChamsEmitter = C("ParticleEmitter", { Enabled = false, Rate = 0, LightEmission = 1,
+				LightInfluence = 0, SpreadAngle = Vector2.new(180, 180), LockedToPart = false,
+				Parent = o.ChamsAttachment })
+		end
+		o.ChamsDirty = false
+	end
+	local function updateChams(o, s, show, clock)
+		local enabled = show and s.Chams
+		if not enabled then
+			o.Highlight.Enabled = false; o.Highlight.Adornee = nil
+			if o.ChamsCopies then for _, entry in ipairs(o.ChamsCopies) do entry.Copy.Transparency = 1 end end
+			if o.ChamsEmitter then o.ChamsEmitter.Enabled = false; o.ChamsEmitter:Clear() end
+			return
+		end
+		if not o.ChamsCopies or o.ChamsDirty then
+			buildChams(o)
+		end
+		local color, transparency = chamsStyle(s, clock, 0.5)
+		o.Highlight.Enabled = true; o.Highlight.Adornee = o.Character
+		o.Highlight.FillColor = color; o.Highlight.FillTransparency = transparency
+		o.Highlight.OutlineColor = s.ChamsOutlineColor or color
+		o.Highlight.OutlineTransparency = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.25, 0, 1)
+		local changed = o.ChamsVersion ~= ESP.Version
+		local material = changed and chamsMaterial(s)
+		local pivot = o.Character:GetPivot().Position
+		for _, entry in ipairs(o.ChamsCopies or {}) do
+			local source, copy = entry.Source, entry.Copy
+			if source.Parent then
+				copy.CFrame = source.CFrame
+				copy.Size = source.Size + Vector3.new(0.012, 0.012, 0.012)
+				local height = math.clamp(0.5 - (source.Position.Y - pivot.Y) / 6, 0, 1)
+				copy.Color, copy.Transparency = chamsStyle(s, clock, height)
+				if changed then
+					copy.Material = material
+					copy.MaterialVariant = tostring(s.ChamsMaterialVariant or "")
+					copy.Reflectance = math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1)
+				end
+			else copy.Transparency = 1 end
+		end
+		local emitter = o.ChamsEmitter
+		if emitter then
+			if changed then
+				emitter.Texture = tostring(s.ChamsParticleTexture or "rbxasset://textures/particles/sparkles_main.dds")
+				emitter.Rate = math.clamp(tonumber(s.ChamsParticleRate) or 18, 0, 80)
+				local life = math.clamp(tonumber(s.ChamsParticleLifetime) or 1.2, 0.1, 4)
+				local speed = math.clamp(tonumber(s.ChamsParticleSpeed) or 0.7, 0, 5)
+				local size = math.clamp(tonumber(s.ChamsParticleSize) or 0.18, 0.02, 2)
+				emitter.Lifetime = NumberRange.new(life * 0.6, life)
+				emitter.Speed = NumberRange.new(speed * 0.5, speed)
+				emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, size), NumberSequenceKeypoint.new(1, 0) })
+				emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.65, 0.35), NumberSequenceKeypoint.new(1, 1) })
+				emitter.Rotation = NumberRange.new(0, 360); emitter.RotSpeed = NumberRange.new(-60, 60)
+			end
+			emitter.Color = ColorSequence.new(color, s.ChamsColor2 or color)
+			emitter.Enabled = s.ChamsParticles == true
+			if not emitter.Enabled then emitter:Clear() end
+		end
+		o.ChamsVersion = ESP.Version
 	end
 
 	local function rebuildParts(o)
@@ -5252,13 +5308,14 @@ return function(Lib)
 		o.Dirty = false
 	end
 	local function setCharacter(o, char)
+		clearChams(o)
 		for _, c in ipairs(o.CharConns) do c:Disconnect() end
 		o.CharConns = {}
 		o.Character = char
 		o.Humanoid = nil
 		o.Dirty = true
 		if not char then return end
-		local function dirty() o.Dirty = true end
+		local function dirty() o.Dirty = true; o.ChamsDirty = true end
 		o.CharConns[1] = char.DescendantAdded:Connect(dirty)
 		o.CharConns[2] = char.DescendantRemoving:Connect(dirty)
 	end
@@ -5281,6 +5338,7 @@ return function(Lib)
 		local o = ESP.Objects[player]
 		if not o then return end
 		ESP.Objects[player] = nil
+		clearChams(o)
 		if o.AddedConn then o.AddedConn:Disconnect() end
 		if o.RemovingConn then o.RemovingConn:Disconnect() end
 		for _, c in ipairs(o.CharConns) do c:Disconnect() end
@@ -5293,16 +5351,17 @@ return function(Lib)
 		if not s.Enabled then
 			if wasActive then
 				wasActive = false
-				for _, o in pairs(ESP.Objects) do hideParts(o); o.Highlight.Enabled = false; o.Highlight.Adornee = nil end
+				for _, o in pairs(ESP.Objects) do hideParts(o); updateChams(o, s, false, os.clock()) end
 			end
 			return
 		end
 		wasActive = true
 		local cam = workspace.CurrentCamera
 		if not cam then
-			for _, o in pairs(ESP.Objects) do hideParts(o); o.Highlight.Enabled = false; o.Highlight.Adornee = nil end
+			for _, o in pairs(ESP.Objects) do hideParts(o); updateChams(o, s, false, os.clock()) end
 			return
 		end
+		local clock = os.clock()
 		local view = cam.ViewportSize
 		local vw, vh = view.X, view.Y
 		local camPos = cam.CFrame.Position
@@ -5327,16 +5386,7 @@ return function(Lib)
 				distance = (char:GetPivot().Position - camPos).Magnitude
 				if maxDist > 0 and distance > maxDist then show = false end
 			end
-			local chams = show and s.Chams
-			o.Highlight.Enabled = chams
-			o.Highlight.Adornee = chams and char or nil
-			if chams then
-				local color, transparency, outline, outlineTransparency = chamsAppearance(s, os.clock(), distance)
-				o.Highlight.FillColor = color; o.Highlight.FillTransparency = transparency
-				o.Highlight.OutlineColor = outline; o.Highlight.OutlineTransparency = outlineTransparency
-				o.Highlight.DepthMode = s.ChamsDepthMode == "Occluded" and Enum.HighlightDepthMode.Occluded or Enum.HighlightDepthMode.AlwaysOnTop
-			end
-			o.Arrow.Visible = false; o.ArrowLabel.Visible = false
+			updateChams(o, s, show, clock)
 			local drawn = false
 			if show then
 				if o.Dirty then rebuildParts(o) end
@@ -5382,13 +5432,9 @@ return function(Lib)
 					local w, h = x1 - x0, y1 - y0
 					layoutParts(o, s, x0, y0, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance)
 					layoutTracer(o, s, vw / 2, vh, (x0 + x1) / 2, y1)
-					animateParts(o, s, x0, y0, w, h, distance)
 				end
 			end
-			if not drawn then
-				hideParts(o)
-				if show then drawArrow(o, s, cam, char:GetPivot().Position, distance) end
-			end
+			if not drawn then hideParts(o) end
 		end
 	end
 
@@ -5505,7 +5551,7 @@ return function(Lib)
 		chamsViewport.CurrentCamera = camera
 		local chamsWorld = C("WorldModel", { Parent = chamsViewport })
 		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = stage })
-		local parts = buildParts(overlay)
+		local parts = buildParts(overlay, true)
 		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = overlay }, "DimText")
 
 		local model, chamsModel, center, front, distance, modelSize
@@ -5520,9 +5566,14 @@ return function(Lib)
 			empty.Visible = model == nil
 			chamsViewport.Visible = s.Chams == true and chamsModel ~= nil
 			if chamsViewport.Visible then
-				local color, transparency = chamsAppearance(s, os.clock(), 25)
-				chamsViewport.ImageColor3 = color
+				chamsViewport.ImageColor3 = WHITE
+				local _, transparency = chamsStyle(s, clock, 0.5)
 				chamsViewport.ImageTransparency = transparency
+				for _, part in ipairs(chamsModel:GetDescendants()) do
+					if part:IsA("BasePart") then
+						part.Color = chamsStyle(s, clock, math.clamp(0.5 - (part.Position.Y - center.Y) / math.max(modelSize.Y, 1), 0, 1))
+					end
+				end
 			end
 			if not model or not modelSize then hideParts(parts); return end
 			local area = overlay.AbsoluteSize
@@ -5558,7 +5609,6 @@ return function(Lib)
 			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
 			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25)
 			layoutTracer(parts, s, area.X / 2, area.Y, cx, y + h)
-			animateParts(parts, s, x, y, w, h, 25)
 		end
 
 		--- Takes a fresh copy of the character (or opts.Model) and redraws.
@@ -5582,7 +5632,9 @@ return function(Lib)
 				local chamsClone = clone:Clone()
 				for _, d in ipairs(chamsClone:GetDescendants()) do
 					if d:IsA("BasePart") then
-						d.Color = WHITE; d.Material = Enum.Material.SmoothPlastic
+						d.Color = s.ChamsColor; d.Material = chamsMaterial(s)
+						d.MaterialVariant = tostring(s.ChamsMaterialVariant or "")
+						d.Reflectance = math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1)
 						if d:IsA("MeshPart") then d.TextureID = "" end
 					elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") then d:Destroy()
 					elseif d:IsA("SpecialMesh") then d.TextureId = "" end
@@ -5674,7 +5726,16 @@ return function(Lib)
 			draw()
 		end))
 		self.Maid:Give(ESP.Changed:Connect(function(s)
-			if s.Chams ~= lastChams or (s.Chams and s.ChamsColor ~= lastChamsColor) then self:Refresh() else draw() end
+			if chamsModel then
+				for _, part in ipairs(chamsModel:GetDescendants()) do
+					if part:IsA("BasePart") then
+						part.Material = chamsMaterial(s)
+						part.MaterialVariant = tostring(s.ChamsMaterialVariant or "")
+						part.Reflectance = math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1)
+					end
+				end
+			end
+			draw()
 		end))
 		if LocalPlayer and not opts.Model then
 			self.Maid:Give(LocalPlayer.CharacterAdded:Connect(function()

@@ -5778,7 +5778,10 @@ return function(Lib)
 		end
 		local floor = C("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.9), Size = UDim2.fromScale(0.5, 0.06), BackgroundColor3 = BLACK, BackgroundTransparency = 0.55, Parent = stage })
 		C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = floor })
-		local footer = U.Text({ Text = "", RichText = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -2), Size = UDim2.new(1, -24, 0, FOOT), Parent = card }, "DimText")
+		local footer = U.Text({ Text = "", RichText = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -2), Size = UDim2.new(1, -34, 0, FOOT), Parent = card }, "DimText")
+		local grip = U.Text({ Text = "◢", TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(1, -18, 1, -19), Size = UDim2.fromOffset(16, 16), ZIndex = 6, Parent = card }, "DimText", "TextButton")
+		local bottomEdge = C("TextButton", { BackgroundTransparency = 1, Text = "", Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, -18, 0, 6), ZIndex = 6, Parent = card })
+		local rightEdge = C("TextButton", { BackgroundTransparency = 1, Text = "", Position = UDim2.new(1, -6, 0, HEAD), Size = UDim2.new(0, 6, 1, -(HEAD + 18)), ZIndex = 6, Parent = card })
 		local function updateFooter(s)
 			local on = {}
 			for _, k in ipairs({ "Box", "Fill", "Glow", "Name", "HealthBar", "Distance", "Tracer", "Chams" }) do
@@ -6008,6 +6011,29 @@ return function(Lib)
 			end
 		end))
 		self.Maid:Give(placeholder.Activated:Connect(function() self:Dock() end))
+		local function bindResize(handle, resizeX, resizeY)
+			self.Maid:Give(handle.InputBegan:Connect(function(input)
+				if not U.IsClick(input) then return end
+				local start = Vector2.new(input.Position.X, input.Position.Y)
+				local origin = self.Detached and float.AbsoluteSize or card.AbsoluteSize
+				Lib.Input.BeginDrag(input, function(move)
+					if self.Destroyed then return end
+					local delta = Vector2.new(move.Position.X, move.Position.Y) - start
+					local screen = U.ScreenSize()
+					if self.Detached then
+						local w = resizeX and math.clamp(origin.X + delta.X, 180, screen.X) or origin.X
+						local h = resizeY and math.clamp(origin.Y + delta.Y, 160, screen.Y) or origin.Y
+						float.Size = UDim2.fromOffset(math.floor(w), math.floor(h))
+					elseif resizeY then
+						height = math.floor(math.clamp(origin.Y + delta.Y, 160, 520))
+						dock.Size = UDim2.new(1, 0, 0, height)
+					end
+				end, nil, "resize")
+			end))
+		end
+		bindResize(grip, true, true)
+		bindResize(bottomEdge, false, true)
+		bindResize(rightEdge, true, false)
 		-- Drag on the character to turn it yourself.
 		self.Maid:Give(overlay.InputBegan:Connect(function(input)
 			if not U.IsClick(input) then return end

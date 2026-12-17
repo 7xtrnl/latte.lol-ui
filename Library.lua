@@ -5496,7 +5496,7 @@ return function(Lib)
 						if copy:IsA("MeshPart") then copy.TextureID = "" end
 						copy.Anchored = true; copy.CanCollide = false; copy.CanTouch = false; copy.CanQuery = false
 						copy.CastShadow = false; copy.Massless = true; copy.Transparency = 1
-						copy.Size = source.Size + CHAMS_SIZE_OFFSET
+						copy.Size = source.Size + CHAMS_SIZE_OFFSET * (o.Scale or 1)
 						copy.Parent = o.ChamsFolder
 						table.insert(o.ChamsCopies, { Source = source, Copy = copy, LastCFrame = nil })
 					end
@@ -5508,7 +5508,7 @@ return function(Lib)
 		if needParticles and (not o.ChamsEmitter or not o.ChamsEmitter.Parent) then
 			if o.ChamsParticlePart then o.ChamsParticlePart:Destroy() end
 			local part = C("Part", {
-				Name = "LatteChamsParticles", Size = Vector3.new(2.5, 4.5, 1.5),
+				Name = "LatteChamsParticles", Size = Vector3.new(2.5, 4.5, 1.5) * (o.Scale or 1),
 				Transparency = 1, Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false,
 				CastShadow = false, Massless = true, Parent = o.ChamsFolder,
 			})
@@ -5584,7 +5584,7 @@ return function(Lib)
 						bulkCFrames[#bulkCFrames + 1] = cf
 					end
 					if changed or animated then
-						local height = math.clamp(0.5 - (source.Position.Y - pivotY) / 5.5, 0, 1)
+						local height = math.clamp(0.5 - (source.Position.Y - pivotY) / (5.5 * (o.Scale or 1)), 0, 1)
 						copy.Color, copy.Transparency = chamsStyle(s, clock, height)
 					end
 					if changed then
@@ -5617,6 +5617,9 @@ return function(Lib)
 					local life = math.clamp(tonumber(s.ChamsParticleLifetime) or (pPreset and pPreset.Lifetime) or 1.3, 0.1, 4)
 					local speed = math.clamp(tonumber(s.ChamsParticleSpeed) or (pPreset and pPreset.Speed) or 1.2, 0, 5)
 					local size = math.clamp(tonumber(s.ChamsParticleSize) or (pPreset and pPreset.Size) or 0.45, 0.05, 3)
+					local pscale = o.Scale or 1
+					speed *= pscale; size *= pscale
+					emitter.ZOffset = 1.2 * pscale
 					emitter.Texture = tex
 					emitter.Rate = rate
 					emitter.Lifetime = NumberRange.new(life * 0.6, life)
@@ -5948,6 +5951,10 @@ return function(Lib)
 	--- Adds a live ESP preview card to a section: a slowly turning copy of your character with the
 	--- current ESP settings drawn on it. Drag its title bar to pull it out of the menu as a floating
 	--- window; drop it back on its slot (or press "dock") to return it.
+	--- Popped out, the preview is drawn by the game itself: a small copy of the character is placed in
+	--- the world behind a see-through stage and gets the real Highlight, chams copies and particles, so
+	--- it looks exactly like players in game. Docked in the menu it falls back to a ViewportFrame
+	--- imitation (pixel outline + fill layer). Pass `World = false` to always use the imitation.
 	function Lib:CreateESPPreview(section, opts)
 		opts = opts or {}
 		local height = opts.Height or 260
@@ -5997,46 +6004,216 @@ return function(Lib)
 		local viewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Ambient = Color3.fromRGB(190, 190, 190), LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = stage })
 		local camera = C("Camera", { Parent = viewport }); viewport.CurrentCamera = camera
 		local world = C("WorldModel", { Parent = viewport })
-		local outlineViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
-		outlineViewport.CurrentCamera = camera
-		local outlineWorld = C("WorldModel", { Parent = outlineViewport })
+		-- Highlight outline imitation: the white silhouette drawn 8 times, shifted by a few pixels, so the
+		-- line has the same width everywhere (like the real screen-space Highlight outline).
+		local outlineHolder = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Visible = false, Parent = stage })
+		local outlineLayers = {}
+		for i, off in ipairs({ { 0, -2 }, { 0, 2 }, { -2, 0 }, { 2, 0 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+			local vp = C("ViewportFrame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(off[1], off[2]), Size = UDim2.fromScale(1, 1), Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = outlineHolder })
+			vp.CurrentCamera = camera
+			outlineLayers[i] = { Viewport = vp, World = C("WorldModel", { Parent = vp }) }
+		end
 		local chamsViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
 		chamsViewport.CurrentCamera = camera
 		local chamsWorld = C("WorldModel", { Parent = chamsViewport })
+		-- Highlight fill imitation: the flat silhouette tinted with the fill colour, on top of everything.
+		local fillViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
+		fillViewport.CurrentCamera = camera
+		local fillWorld = C("WorldModel", { Parent = fillViewport })
+		-- Card background as four strips around the stage; shown in world mode, when the card itself is see-through.
+		local strips = {}
+		for i, spec in ipairs({
+			{ UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, HEAD + 1 + PADDING) },
+			{ UDim2.new(0, 0, 1, -(PADDING + FOOT)), UDim2.new(1, 0, 0, PADDING + FOOT) },
+			{ UDim2.new(0, 0, 0, HEAD + 1 + PADDING), UDim2.new(0, PADDING, 1, -(HEAD + 1 + PADDING * 2 + FOOT)) },
+			{ UDim2.new(1, -PADDING, 0, HEAD + 1 + PADDING), UDim2.new(0, PADDING, 1, -(HEAD + 1 + PADDING * 2 + FOOT)) },
+		}) do
+			strips[i] = C("Frame", { BorderSizePixel = 0, Position = spec[1], Size = spec[2], ZIndex = 0, Visible = false, Parent = card })
+			Lib:Themed(strips[i], { BackgroundColor3 = "Background" })
+		end
 		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = stage })
 		local parts = buildParts(overlay, true)
 		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = overlay }, "DimText")
 
 		local model, chamsModel, outlineModel, center, front, distance, modelSize
-		local modelParts, chamsParts = {}, {}
+		local modelParts, chamsParts, silhouettes = {}, {}, {}
+		-- world mode state (see header comment)
+		local worldActive, worldFailed, worldNoScale = false, false, false
+		local wFolder, wClone, wObj, wBackdrop, wOffset
+		local wScale, wHeight, wParts = 1, 5, {}
+		local lastLightSync = -10
+		local savedAlpha
 		local angle, rotating, clock, zoom = 0, false, 0, 1
 		local lastFooterVersion = -1
 
 		local function updateChamsPreview(s, forceColor)
-			local chamsOn = s.Chams == true and chamsModel ~= nil
-			chamsViewport.Visible = chamsOn
-			outlineViewport.Visible = chamsOn and outlineModel ~= nil and (tonumber(s.ChamsOutlineTransparency) or 0.2) < 1
+			local chamsOn = s.Chams == true and chamsModel ~= nil and not worldActive
+			local meshOn = s.ChamsMesh ~= false
+			local outlineAlpha = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.2, 0, 1)
+			chamsViewport.Visible = chamsOn and meshOn
+			outlineHolder.Visible = chamsOn and outlineModel ~= nil and outlineAlpha < 1
+			fillViewport.Visible = chamsOn and outlineModel ~= nil
 			if not chamsOn then return end
-			if outlineViewport.Visible then
-				outlineViewport.ImageColor3 = s.ChamsOutlineColor or s.ChamsColor
-				outlineViewport.ImageTransparency = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.2, 0, 1)
-			end
 			local animated = isChamsAnimated(s)
 			if not forceColor and not animated then return end
+			-- same values the real Highlight gets in updateChams
+			local fillColor, fillAlpha = chamsStyle(s, clock, 0.5)
+			fillViewport.ImageColor3 = fillColor
+			fillViewport.ImageTransparency = meshOn and math.clamp(fillAlpha + 0.3, 0.55, 0.92) or fillAlpha
+			if outlineHolder.Visible then
+				local outlineColor = s.ChamsOutlineColor or fillColor
+				for _, layer in ipairs(outlineLayers) do
+					layer.Viewport.ImageColor3 = outlineColor
+					layer.Viewport.ImageTransparency = outlineAlpha
+				end
+			end
 			chamsViewport.ImageColor3 = WHITE
 			chamsViewport.ImageTransparency = 0
-			local meshOn = s.ChamsMesh ~= false
-			local flatColor, flatAlpha
-			if not meshOn then
-				flatColor, flatAlpha = chamsStyle(s, clock, 0.5)
-			end
-			for _, entry in ipairs(chamsParts) do
-				if meshOn then
+			if meshOn then
+				for _, entry in ipairs(chamsParts) do
 					entry.Part.Color, entry.Part.Transparency = chamsStyle(s, clock, entry.Height)
-				else
-					entry.Part.Color = flatColor
-					entry.Part.Transparency = flatAlpha
 				end
+			end
+		end
+
+		-- Light the imitation like the place it is used in.
+		local function syncLighting()
+			pcall(function()
+				local lighting = game:GetService("Lighting")
+				local a, b = lighting.Ambient, lighting.OutdoorAmbient
+				viewport.Ambient = Color3.new(math.max(a.R, b.R, 0.25), math.max(a.G, b.G, 0.25), math.max(a.B, b.B, 0.25))
+				local sun = lighting:GetSunDirection()
+				if sun.Y < 0 then sun = lighting:GetMoonDirection() end
+				viewport.LightDirection = -sun
+			end)
+		end
+
+		---------------------------------------------------------------- world mode
+		local function stageRect()
+			local pos, size = stage.AbsolutePosition, stage.AbsoluteSize
+			local layer = stage:FindFirstAncestorWhichIsA("LayerCollector")
+			if layer and layer:IsA("ScreenGui") and not layer.IgnoreGuiInset then
+				local ok, inset = pcall(function() return game:GetService("GuiService"):GetGuiInset() end)
+				if ok and typeof(inset) == "Vector2" then pos += inset end
+			end
+			return pos, size
+		end
+		local function applyMode()
+			if worldActive then
+				if not savedAlpha then savedAlpha = { card.BackgroundTransparency, stage.BackgroundTransparency } end
+				card.BackgroundTransparency, stage.BackgroundTransparency = 1, 1
+			elseif savedAlpha then
+				card.BackgroundTransparency, stage.BackgroundTransparency = savedAlpha[1], savedAlpha[2]
+				savedAlpha = nil
+			end
+			for _, strip in ipairs(strips) do strip.Visible = worldActive end
+			viewport.Visible = not worldActive
+			lastFooterVersion = -1
+		end
+		local function stopWorld()
+			if wObj then
+				pcall(clearChams, wObj)
+				pcall(function() wObj.Highlight:Destroy() end)
+			end
+			if wFolder then pcall(function() wFolder:Destroy() end) end
+			wFolder, wClone, wObj, wBackdrop, wOffset = nil, nil, nil, nil, nil
+			wScale = 1
+			table.clear(wParts)
+			if worldActive then worldActive = false; applyMode() end
+		end
+		local function startWorld()
+			if not model or not model:IsA("Model") then return false end
+			local ok = pcall(function()
+				wFolder = C("Folder", { Name = U.RandomName(), Parent = workspace })
+				local clone = model:Clone()
+				for _, d in ipairs(clone:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored = true; d.CanCollide = false; d.CanTouch = false; d.CanQuery = false
+						d.CastShadow = false; d.Massless = true
+					end
+				end
+				local hum = clone:FindFirstChildOfClass("Humanoid")
+				if hum then
+					-- keep the humanoid (clothing needs it) but stop it from doing anything
+					pcall(function() hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end)
+					pcall(function() hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff end)
+					pcall(function() hum.EvaluateStateMachine = false end)
+					pcall(function() hum.BreakJointsOnDeath = false; hum.RequiresNeck = false end)
+				end
+				local boxCF, boxSize = clone:GetBoundingBox()
+				wHeight = math.max(boxSize.Y, 0.5)
+				wOffset = clone:GetPivot():PointToObjectSpace(boxCF.Position)
+				clone.Parent = wFolder
+				for _, part in ipairs(clone:GetChildren()) do
+					if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
+						wParts[#wParts + 1] = part
+					end
+				end
+				-- dark plate behind the copy, so the stage keeps its background instead of showing the map
+				wBackdrop = C("Part", {
+					Name = "Backdrop", Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false,
+					CastShadow = false, Material = Enum.Material.Neon, Color = Lib.Theme.Background,
+					Size = Vector3.new(1, 1, 0.02), Parent = wFolder,
+				})
+				wObj = { Character = clone, Scale = 1, ChamsVersion = -1 }
+				wObj.Highlight = C("Highlight", {
+					Enabled = false, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+					OutlineTransparency = 0, Parent = wFolder,
+				})
+				wScale = 1
+				wClone = clone
+			end)
+			if not ok or not wClone then stopWorld(); return false end
+			worldActive = true
+			applyMode()
+			return true
+		end
+		local WORLD_DEPTH = 2.5 -- studs in front of the camera the copy aims for
+		local function worldStep(s)
+			local cam = workspace.CurrentCamera
+			local pos, size = stageRect()
+			if not cam or size.X < 8 or size.Y < 8 then return end
+			local camCF = cam.CFrame
+			local origin, look = camCF.Position, camCF.LookVector
+			local cx, cy = pos.X + size.X / 2, pos.Y + size.Y / 2
+			local function atDepth(x, y, depth)
+				local dir = cam:ViewportPointToRay(x, y).Direction
+				return origin + dir * (depth / math.max(dir:Dot(look), 0.001))
+			end
+			-- studs per pixel at one stud of depth (follows FOV and resolution changes)
+			local k = (atDepth(cx, cy + 100, 1) - atDepth(cx, cy, 1)).Magnitude / 100
+			if k <= 0 then return end
+			local targetPx = size.Y * 0.68 / zoom
+			if not worldNoScale then
+				local ideal = targetPx * k * WORLD_DEPTH / wHeight
+				if math.abs(ideal / wScale - 1) > 0.25 then
+					if pcall(function() wClone:ScaleTo(ideal) end) then
+						wScale = ideal
+						wObj.Scale = ideal
+						wObj.ChamsDirty = true
+					else
+						worldNoScale = true
+					end
+				end
+			end
+			local depth = wHeight * wScale / (targetPx * k)
+			local rotation = camCF.Rotation
+			wClone:PivotTo(CFrame.new(atDepth(cx, cy, depth)) * rotation * CFrame.Angles(0, math.pi - angle, 0) * CFrame.new(-wOffset * wScale))
+			local backDepth = depth + wHeight * wScale * 0.9
+			wBackdrop.Size = Vector3.new((size.X + 2) * k * backDepth, (size.Y + 2) * k * backDepth, 0.02)
+			wBackdrop.CFrame = CFrame.new(atDepth(cx, cy, backDepth)) * rotation
+			wBackdrop.Color = Lib.Theme.Background
+			-- the exact code that draws chams on players; its part moves are flushed here
+			local first = #bulkParts + 1
+			updateChams(wObj, s, true, clock, true, wClone:GetPivot().Position, false)
+			local last = #bulkParts
+			if last >= first then
+				local moveParts, moveCFrames = table.create(last - first + 1), table.create(last - first + 1)
+				for i = last, first, -1 do
+					moveParts[#moveParts + 1] = bulkParts[i]; moveCFrames[#moveCFrames + 1] = bulkCFrames[i]
+					bulkParts[i] = nil; bulkCFrames[i] = nil
+				end
+				pcall(workspace.BulkMoveTo, workspace, moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 		end
 
@@ -6050,21 +6227,31 @@ return function(Lib)
 			else
 				updateChamsPreview(s, false)
 			end
-			floor.Visible = model ~= nil
+			floor.Visible = model ~= nil and not worldActive
 			empty.Visible = model == nil
 			if not model or not modelSize then hideParts(parts); return end
 			local area = overlay.AbsoluteSize
 			local vs = camera.ViewportSize
 			local sx, sy = (vs.X <= 1 and area.X or area.X / vs.X), (vs.Y <= 1 and area.Y or area.Y / vs.Y)
+			local projCam, projParts, target = camera, modelParts, model
+			if worldActive and wClone then
+				local real, origin = workspace.CurrentCamera, stageRect()
+				if not real then hideParts(parts); return end
+				projCam = { WorldToViewportPoint = function(_, point)
+					local p = real:WorldToViewportPoint(point)
+					return Vector3.new(p.X - origin.X, p.Y - origin.Y, p.Z)
+				end }
+				projParts, target, sx, sy = wParts, wClone, 1, 1
+			end
 			local minX, minY = math.huge, math.huge
 			local maxX, maxY = -math.huge, -math.huge
 			local anyInFront = false
-			for _, part in ipairs(modelParts) do
+			for _, part in ipairs(projParts) do
 				local cf, half = part.CFrame, part.Size * 0.5
 				for ix = -1, 1, 2 do
 					for iy = -1, 1, 2 do
 						for iz = -1, 1, 2 do
-							local p = camera:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
+							local p = projCam:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
 							if p.Z > 0 then
 								anyInFront = true
 								local px, py = p.X * sx, p.Y * sy
@@ -6082,10 +6269,14 @@ return function(Lib)
 			local w, h = math.floor(maxX - minX), math.floor(maxY - minY)
 			local cx = (minX + maxX) / 2
 			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
-			local weaponStr = getTargetStatus(model, model:FindFirstChildOfClass("Humanoid"))
+			local weaponStr = getTargetStatus(target, target:FindFirstChildOfClass("Humanoid"))
 			if weaponStr == "" then weaponStr = "Equipped" end
 			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25, weaponStr)
-			layoutWorldExtras(parts, s, model, camera, sx, sy)
+			layoutWorldExtras(parts, s, target, projCam, sx, sy)
+			if worldActive then
+				-- real particles are emitted in the world, the 2D stand-ins are not needed
+				for _, particle in ipairs(parts.PreviewParticles) do particle.Visible = false end
+			end
 			layoutTracer(parts, s, area.X / 2, area.Y, cx, y + h)
 		end
 
@@ -6095,7 +6286,11 @@ return function(Lib)
 			if model then model:Destroy(); model = nil end
 			if chamsModel then chamsModel:Destroy(); chamsModel = nil end
 			if outlineModel then outlineModel:Destroy(); outlineModel = nil end
-			table.clear(modelParts); table.clear(chamsParts)
+			for _, sil in ipairs(silhouettes) do sil:Destroy() end
+			table.clear(modelParts); table.clear(chamsParts); table.clear(silhouettes)
+			stopWorld()
+			worldFailed, worldNoScale = false, false
+			syncLighting()
 			local source = opts.Model or (LocalPlayer and LocalPlayer.Character)
 			local s = ESP.Settings
 			pcall(function()
@@ -6149,16 +6344,20 @@ return function(Lib)
 				chamsClone.Parent = chamsWorld
 				chamsModel = chamsClone
 
+				-- flat white silhouette: tinted per layer for the outline ring and the fill
 				local outClone = chamsClone:Clone()
 				for _, d in ipairs(outClone:GetDescendants()) do
 					if d:IsA("BasePart") then
 						d.Color = WHITE; d.Material = Enum.Material.Neon; d.Transparency = 0; d.Reflectance = 0
-						d.Size = d.Size + Vector3.new(0.14, 0.14, 0.14)
-					elseif d:IsA("SpecialMesh") then
-						d.Scale = d.Scale * 1.07
+						d.MaterialVariant = ""
 					end
 				end
-				outClone.Parent = outlineWorld
+				for _, layer in ipairs(outlineLayers) do
+					local sil = outClone:Clone()
+					sil.Parent = layer.World
+					silhouettes[#silhouettes + 1] = sil
+				end
+				outClone.Parent = fillWorld
 				outlineModel = outClone
 			end)
 			lastFooterVersion = -1
@@ -6266,15 +6465,37 @@ return function(Lib)
 				if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then pinchStart = nil end
 			end))
 		end
-		self.Maid:Give(RunService.RenderStepped:Connect(function(dt)
+		local function frame(dt)
 			if self.Destroyed or not model or not center then return end
+			-- popped out and on screen: let the game draw the preview
+			local wantWorld = self.Detached and opts.World ~= false and isShown(stage) and workspace.CurrentCamera ~= nil
+			if wantWorld and not worldActive and not worldFailed then
+				if not startWorld() then worldFailed = true end
+			elseif not wantWorld and worldActive then
+				stopWorld()
+			end
 			if not self.Detached and not isShown(dock) then return end
+			dt = tonumber(dt) or 0
 			clock += dt
 			if not rotating and opts.Spin ~= false then angle += dt * 0.45 end
-			local direction = CFrame.Angles(0, angle, 0):VectorToWorldSpace(front)
-			camera.CFrame = CFrame.lookAt(center + direction * (distance * zoom) + Vector3.new(0, modelSize.Y * 0.06, 0), center)
+			if worldActive then
+				if not pcall(worldStep, ESP.Settings) then worldFailed = true; stopWorld() end
+			end
+			if not worldActive then
+				if clock - lastLightSync > 2 then lastLightSync = clock; syncLighting() end
+				local direction = CFrame.Angles(0, angle, 0):VectorToWorldSpace(front)
+				camera.CFrame = CFrame.lookAt(center + direction * (distance * zoom) + Vector3.new(0, modelSize.Y * 0.06, 0), center)
+			end
 			draw()
-		end))
+		end
+		-- after the camera has moved this frame, so the world copy never lags behind it
+		local stepName = "LattePreview_" .. U.RandomName()
+		if pcall(function() RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 2, frame) end) then
+			self.Maid:Give(function() pcall(function() RunService:UnbindFromRenderStep(stepName) end) end)
+		else
+			self.Maid:Give(RunService.RenderStepped:Connect(frame))
+		end
+		self.Maid:Give(stopWorld)
 		self.Maid:Give(ESP.Changed:Connect(function(s)
 			local meshOn = s.ChamsMesh ~= false
 			local mat = meshOn and chamsMaterial(s) or Enum.Material.Neon

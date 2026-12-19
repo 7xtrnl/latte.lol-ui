@@ -5658,7 +5658,7 @@ return function(Lib)
 	local function updateChamsFrame(s, dt, cam)
 		local vp = Chams.Viewport
 		if not vp then return end
-		local active = s.Enabled and (s.Chams or s.SelfChams)
+		local active = (s.Chams == true or s.SelfChams == true)
 		local vpSize = cam and cam.ViewportSize
 		if not active or not cam or vpSize.X <= 0 or vpSize.Y <= 0 then
 			if vp.Visible then vp.Visible = false end
@@ -5883,22 +5883,20 @@ return function(Lib)
 		local dt = lastStepClock and math.clamp(now - lastStepClock, 0, 0.25) or 0.016
 		lastStepClock = now
 		local s = ESP.Settings
+		local cam = workspace.CurrentCamera
+		updateChamsFrame(s, dt, cam)
 		if not s.Enabled then
 			if wasActive then
 				wasActive = false
 				for _, o in pairs(ESP.Objects) do hideParts(o) end
-				if Chams.Viewport then Chams.Viewport.Visible = false end
 			end
 			return
 		end
 		wasActive = true
-		local cam = workspace.CurrentCamera
 		if not cam then
 			for _, o in pairs(ESP.Objects) do hideParts(o) end
-			if Chams.Viewport then Chams.Viewport.Visible = false end
 			return
 		end
-		updateChamsFrame(s, dt, cam)
 		local view = cam.ViewportSize
 		local vw, vh = view.X, view.Y
 		local camPos = cam.CFrame.Position

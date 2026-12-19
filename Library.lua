@@ -4961,19 +4961,26 @@ return function(Lib)
 			Chams = false, SelfChams = false, TeamCheck = false, MaxDistance = 2000,
 			Glow = true, GlowRadius = 18, GlowIntensity = 0.95, GlowImage = nil,
 			Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
-			ChamsMaterial = "Neon", ChamsMaterialVariant = "", ChamsReflectance = 0.15,
-			ChamsMesh = true, ChamsPreset = "Neon Pulse",
-			ChamsAnimation = "Pulse", ChamsAnimSpeed = 1.2,
-			ChamsOutlineTransparency = 0.2, ChamsOutlineColor = Color3.fromRGB(180, 240, 255),
-			ChamsColor2 = Color3.fromRGB(105, 110, 255), ChamsColorMode = "Gradient",
-			ChamsPulse = true, ChamsPulseSpeed = 1.2, ChamsPulseAmount = 0.18,
-			ChamsParticles = false, ChamsParticlePreset = "Sparkles",
-			ChamsParticleTexture = "rbxasset://textures/particles/sparkles_main.dds",
-			ChamsParticleRate = 24, ChamsParticleSize = 0.45, ChamsParticleSpeed = 1.2,
-			ChamsParticleLifetime = 1.3,
+			ChamsPreset = "Violet Plasma",
+			ChamsColor = Color3.fromRGB(139, 103, 255),
+			ChamsTransparency = 0.18,
+			ChamsTextureTransparency = 0.12,
+			ChamsTextureStuds = 1.5,
+			ChamsScrollSpeed = 0.65,
+			ChamsPulseSpeed = 1.35,
+			ChamsPulseAmount = 0.055,
+			ChamsAccessories = false,
+			ChamsResolution = 0.7,
+			ChamsUpdateHz = 45,
+			ChamsFrustumCull = true,
+			ChamsMaxCharacters = 8,
+			ChamsMaxParts = 20,
+			ChamsFarStagger = 65,
+			ChamsLimbSideFacesOnly = true,
+			ChamsTextureHandsAndFeet = false,
+			ChamsSkipHandsAndFeet = false,
 			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
-			ChamsColor = Color3.fromRGB(198, 149, 99),
-			TextColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.55,
+			TextColor = Color3.fromRGB(255, 255, 255),
 		},
 	}
 	Lib.ESP = ESP
@@ -5052,7 +5059,6 @@ return function(Lib)
 	-- Analytically baked Gaussian alpha, sliced to keep the fade width constant.
 	-- Custom asset overrides also work without executor file APIs.
 	local GLOW_PNG = "\137\080\078\071\013\010\026\010\000\000\000\013\073\072\068\082\000\000\000\128\000\000\000\128\008\006\000\000\000\195\062\097\203\000\000\011\141\073\068\065\084\120\218\237\155\079\072\149\219\030\134\235\104\167\076\171\221\054\255\166\040\150\040\181\037\180\054\025\027\019\138\012\017\226\160\100\058\017\034\008\131\040\008\132\210\070\053\145\003\226\029\020\052\016\036\048\106\086\019\193\219\076\207\036\176\065\208\168\240\078\028\020\024\113\032\200\065\088\221\223\134\103\113\087\223\253\182\251\219\110\059\151\203\121\133\103\120\078\235\123\223\231\251\173\181\062\107\203\247\239\223\183\136\191\047\127\197\031\178\085\228\197\255\149\000\193\197\255\034\054\133\159\038\197\102\023\239\022\092\000\133\176\077\108\008\151\159\203\051\040\196\255\092\000\191\248\002\175\236\095\061\182\139\188\240\179\220\230\009\177\041\034\108\102\241\126\225\059\140\034\216\041\242\194\229\184\035\032\196\166\136\176\209\242\131\197\251\165\167\023\093\108\148\024\187\096\183\216\016\046\191\018\050\221\025\034\067\080\132\159\038\128\255\214\251\163\222\021\239\151\190\199\136\025\123\141\184\081\010\251\068\036\092\094\113\050\140\145\169\047\131\019\193\223\026\114\158\006\185\150\031\124\235\221\027\095\130\177\049\022\157\126\136\114\163\194\168\052\170\140\106\145\019\085\100\087\065\150\251\200\054\070\214\037\222\068\008\078\131\200\018\228\090\190\255\214\007\139\079\027\091\198\162\211\015\080\107\212\025\245\070\003\028\016\145\112\121\213\147\097\045\153\086\146\113\105\136\008\254\052\136\044\065\062\229\187\081\031\247\138\175\097\193\233\197\055\026\205\198\033\227\176\145\048\090\068\036\018\100\118\136\012\027\201\180\142\140\157\008\113\111\107\216\144\004\081\004\008\150\095\204\031\024\099\044\165\071\212\126\022\119\144\005\167\031\224\136\113\212\072\026\199\141\118\227\132\136\068\059\153\037\201\240\008\153\054\147\113\029\153\087\208\065\140\078\138\051\072\176\033\001\252\003\095\176\252\189\252\193\085\140\167\180\157\077\216\219\198\226\083\070\167\113\202\056\099\116\025\103\069\036\186\200\236\020\025\166\200\180\141\140\155\200\188\150\014\246\209\073\080\130\194\108\183\131\092\202\223\233\149\095\198\031\236\222\250\244\168\106\101\145\029\198\105\163\219\056\103\244\026\231\141\126\227\130\136\068\063\153\245\146\097\055\153\118\144\113\043\153\187\105\080\069\039\123\067\182\131\117\037\136\050\250\183\123\229\199\188\055\191\142\189\041\061\154\142\097\105\122\145\061\044\124\192\024\050\046\025\151\141\097\227\138\136\196\048\153\093\034\195\001\050\237\033\227\020\153\039\232\160\206\155\004\049\079\130\237\217\182\130\040\111\127\017\039\205\061\033\229\183\176\079\157\100\116\253\102\012\026\023\121\144\235\198\136\113\203\024\051\110\139\072\140\145\217\008\025\094\033\211\065\050\062\075\230\073\058\008\074\176\135\206\138\178\077\129\245\222\126\127\244\239\230\196\089\193\190\115\016\251\146\236\081\233\017\213\135\173\105\123\111\024\163\198\029\099\220\152\048\038\141\127\136\072\076\146\217\056\025\142\146\233\048\025\247\145\121\039\029\036\232\164\150\142\226\116\230\111\005\005\081\004\240\223\254\237\222\219\031\099\143\217\207\225\227\016\035\232\036\011\057\143\161\087\141\155\198\093\030\224\190\049\101\060\052\102\140\071\034\018\051\100\054\069\134\019\100\122\147\140\047\146\121\055\029\028\163\147\006\058\042\163\179\018\239\067\081\232\020\200\246\246\023\099\082\041\119\207\058\078\160\173\236\067\103\177\049\189\160\107\140\174\180\181\247\140\105\227\137\241\212\152\053\230\140\127\138\072\204\145\217\083\050\156\038\211\113\050\190\070\230\125\116\144\162\147\038\058\170\164\179\221\129\091\065\193\122\002\100\218\251\221\219\095\195\152\105\225\036\122\154\253\104\008\043\211\011\251\221\120\128\197\207\140\231\198\130\241\194\088\052\094\138\072\044\146\217\002\025\062\035\211\007\100\060\070\230\067\116\112\154\078\090\232\168\038\100\010\132\158\005\194\004\008\158\252\227\222\219\223\204\093\180\131\019\233\032\251\210\077\236\076\047\240\049\246\206\243\032\175\141\055\198\146\241\047\017\137\037\050\123\077\134\243\100\250\152\140\199\201\124\152\014\122\232\164\141\142\220\020\136\135\220\008\214\021\032\056\254\221\201\191\154\253\037\225\189\253\189\140\161\027\236\079\247\176\052\189\208\063\140\087\198\091\099\217\120\111\172\024\031\068\036\086\200\108\153\012\095\145\233\044\025\223\035\243\027\116\208\235\077\129\004\093\085\123\055\130\140\219\064\038\001\252\241\095\206\233\178\145\079\146\041\014\031\003\092\079\070\057\164\076\051\170\230\089\112\218\226\119\198\071\227\147\241\217\088\021\145\248\076\102\031\201\112\137\076\231\201\120\154\204\071\233\096\128\078\082\116\212\072\103\229\033\219\064\070\001\130\251\191\251\234\087\225\141\255\163\092\061\206\177\255\092\231\154\114\159\195\202\115\070\214\091\022\254\039\015\244\197\088\051\190\138\072\172\145\217\042\025\190\035\211\069\050\126\066\230\119\232\096\136\078\058\233\200\109\003\021\222\215\193\224\057\224\007\001\130\215\191\224\254\095\207\053\035\201\247\233\094\190\082\141\176\031\077\113\098\093\096\223\090\198\222\085\030\230\219\119\253\228\250\243\141\236\086\201\114\153\108\023\200\122\138\236\071\232\162\151\110\146\116\085\159\225\028\240\195\065\112\189\003\160\187\254\085\177\167\028\102\143\057\195\029\244\050\095\171\038\184\179\206\114\114\125\195\254\245\009\139\253\242\245\143\049\162\225\075\240\133\044\223\147\237\011\178\126\072\246\183\232\226\060\221\028\167\171\006\186\043\245\062\010\253\215\065\048\138\000\254\001\176\157\223\084\245\115\002\029\227\171\213\012\119\215\069\246\171\021\246\177\053\149\159\183\004\107\100\185\066\182\139\100\061\067\246\099\116\209\079\055\237\129\131\096\094\002\184\027\192\001\238\152\039\248\240\112\129\195\199\109\062\093\062\226\003\198\075\174\049\031\024\093\095\085\126\222\018\124\037\203\015\100\251\146\172\031\145\253\109\186\184\064\055\039\232\234\128\119\019\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\021\041\001\084\166\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\033\001\132\004\016\018\064\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\018\064\002\072\000\009\032\001\036\128\004\144\000\063\091\128\082\254\039\013\070\194\104\055\186\140\126\099\216\024\051\038\141\025\099\206\088\052\150\140\021\227\179\177\246\253\063\063\042\052\247\242\191\147\225\103\050\093\034\227\057\050\159\164\131\097\058\233\162\163\004\157\085\211\097\094\002\084\241\063\059\108\028\055\206\024\231\141\203\198\045\099\194\120\104\204\026\047\140\055\198\123\227\147\241\197\248\038\009\054\092\254\055\050\252\068\166\111\200\120\150\204\039\232\224\050\157\156\161\163\195\116\086\149\171\000\133\158\000\187\140\184\081\105\212\027\135\140\164\113\202\232\053\046\025\035\198\184\049\101\060\053\022\140\215\198\178\241\145\209\181\022\144\064\063\209\126\190\145\221\042\089\046\147\237\002\089\079\145\253\008\093\244\210\077\146\174\234\233\046\078\151\078\128\194\048\001\182\120\002\252\106\020\241\031\237\053\042\140\058\163\217\056\106\116\026\231\140\033\227\186\113\199\184\111\060\049\158\051\162\222\026\239\140\063\121\128\047\060\204\087\017\137\053\050\091\037\195\119\100\186\072\198\079\200\252\014\029\012\209\073\039\029\053\211\089\005\029\238\162\211\095\061\001\182\004\005\072\027\081\224\009\080\098\196\140\114\163\214\104\052\142\024\041\163\219\024\224\240\049\202\040\154\054\158\025\243\198\043\246\171\119\216\251\137\125\108\085\068\226\051\153\125\036\195\037\050\157\039\227\105\050\031\165\131\001\058\073\209\081\035\157\149\211\097\137\039\064\129\123\251\215\019\096\135\081\108\236\241\110\002\238\032\152\222\099\078\051\114\046\026\055\140\187\198\061\078\166\233\253\233\015\022\252\150\209\245\158\067\204\007\017\137\021\050\091\038\195\087\100\058\075\198\247\200\252\006\029\244\210\201\241\192\001\112\031\029\022\211\105\086\001\130\007\065\255\028\224\182\129\054\163\195\232\049\006\057\129\222\100\063\122\096\060\102\161\243\140\172\215\028\094\150\184\198\136\236\044\145\217\107\050\156\039\211\199\100\060\078\230\195\116\208\067\039\109\222\248\015\219\255\127\056\000\102\018\160\048\100\027\040\051\106\140\131\220\049\221\020\248\141\253\231\042\215\145\223\089\224\035\070\213\115\014\045\047\120\144\151\034\018\139\100\182\064\134\207\200\244\001\025\143\145\249\016\029\184\183\191\133\142\106\232\044\056\254\011\215\019\032\211\054\224\174\131\110\010\052\025\173\236\055\233\015\015\125\140\161\107\044\108\156\017\053\205\097\229\041\246\206\241\001\067\100\103\142\204\158\146\225\052\153\142\147\241\053\050\239\163\131\020\157\052\121\111\191\187\254\101\028\255\153\004\240\175\131\193\041\176\159\253\037\125\205\056\102\156\228\240\113\158\005\093\101\052\221\229\144\114\159\235\202\067\062\092\060\018\145\152\033\179\041\050\156\032\211\155\100\124\145\204\187\233\224\024\157\052\208\081\240\237\223\030\246\246\135\009\016\054\005\220\071\161\056\215\138\090\198\076\130\059\103\039\011\233\099\036\013\115\056\025\229\154\050\206\003\076\242\233\082\100\103\146\204\198\201\112\148\076\135\201\184\143\204\059\233\032\065\039\181\116\020\247\062\254\100\124\251\215\019\032\236\044\224\110\004\085\140\153\070\246\156\036\022\158\101\063\026\196\208\043\220\081\071\248\090\053\198\119\107\145\157\049\050\027\033\195\043\100\058\072\198\103\201\060\073\007\141\116\082\229\157\252\215\221\251\215\019\192\159\002\193\027\065\044\068\130\004\035\040\197\097\164\135\107\201\000\182\094\226\083\229\048\015\034\178\051\076\102\151\200\112\128\076\123\200\056\069\230\137\144\242\099\033\039\255\208\183\063\155\000\254\020\216\225\073\176\151\061\198\073\112\144\253\167\149\147\104\007\139\236\230\235\084\047\251\085\063\191\177\018\217\233\039\179\094\050\236\038\211\014\050\110\037\243\131\094\249\101\222\087\063\127\244\103\124\251\215\019\032\147\004\197\158\004\110\018\212\114\248\104\098\028\181\177\200\020\123\212\041\126\073\209\197\232\018\217\233\034\179\083\100\152\034\211\054\050\110\034\243\090\239\205\119\229\023\071\045\063\155\000\193\173\032\040\129\219\014\042\056\121\186\105\208\204\104\058\194\119\233\036\139\111\231\119\213\034\059\237\100\150\036\195\035\100\218\236\189\245\251\201\222\031\251\126\249\235\142\254\092\004\008\147\192\109\007\123\056\113\150\113\247\172\097\113\013\236\077\205\140\170\195\060\064\139\136\068\130\204\014\145\097\035\153\214\145\113\037\153\199\233\032\056\246\253\242\243\018\032\155\004\037\092\055\098\124\120\112\034\084\051\158\234\248\181\100\003\028\016\145\112\121\213\147\097\045\153\186\226\075\201\124\055\029\108\168\252\168\002\004\037\112\103\002\247\161\040\040\066\156\177\084\206\136\170\100\159\170\022\057\081\069\118\021\100\185\143\108\131\197\187\015\061\110\207\143\092\126\046\002\248\018\184\131\161\063\013\138\216\127\074\188\173\033\198\193\036\142\177\165\060\132\200\142\203\043\078\134\049\111\212\151\144\117\081\224\173\247\015\124\091\163\246\186\145\191\174\228\036\008\078\131\029\222\068\240\101\216\133\177\034\119\118\005\074\223\233\021\031\124\235\127\201\165\248\124\004\008\078\003\095\132\160\012\078\008\177\113\138\066\074\015\043\126\235\070\186\204\247\047\047\134\137\176\205\091\164\019\066\108\028\063\203\109\155\085\252\102\009\016\038\130\147\193\009\225\164\016\185\083\232\021\094\224\229\155\119\241\155\045\064\080\132\160\016\034\063\130\185\110\090\103\127\197\223\113\223\042\242\226\167\246\163\127\132\241\055\231\223\184\174\157\181\202\107\216\089\000\000\000\000\073\069\078\068\174\066\096\130"
-	local PARTICLE_PNG = "\137\080\078\071\013\010\026\010\000\000\000\013\073\072\068\082\000\000\000\064\000\000\000\064\008\006\000\000\000\170\105\113\222\000\000\005\199\073\068\065\084\120\218\237\155\075\104\084\073\020\134\213\025\103\204\195\036\029\053\221\233\193\116\094\029\147\056\038\105\197\038\015\020\131\244\224\131\064\030\162\096\160\113\200\034\132\008\033\102\099\064\012\174\122\033\066\147\069\178\018\017\023\089\005\036\004\055\226\070\002\179\113\211\100\037\130\048\184\010\100\037\012\008\194\100\206\133\175\160\230\078\221\228\246\043\163\116\045\190\069\042\085\167\234\063\231\212\169\234\238\123\015\236\236\236\028\216\103\014\238\193\190\174\231\255\022\235\151\239\202\001\007\139\204\055\235\000\191\002\014\237\193\190\058\162\216\194\015\021\136\162\057\098\191\132\255\144\035\069\119\068\161\197\123\137\254\209\192\097\023\166\062\094\206\040\152\019\010\037\222\036\220\036\246\039\159\152\156\226\215\017\069\117\064\054\194\221\162\127\134\035\123\160\250\121\057\195\143\035\138\226\000\047\241\038\225\186\104\071\084\025\148\067\133\007\234\255\170\255\017\131\051\188\028\145\147\019\010\041\222\075\184\018\092\041\028\021\170\052\170\065\111\059\074\223\010\205\025\094\142\200\219\009\249\138\119\071\093\009\119\139\118\068\214\008\001\161\022\142\185\080\237\001\250\086\027\156\161\059\194\157\013\057\057\033\095\241\135\013\017\087\194\171\052\209\142\192\227\066\157\016\132\144\011\213\094\071\223\099\154\051\170\052\071\148\121\056\034\039\039\020\082\124\185\075\120\173\038\218\017\024\022\126\017\078\010\013\016\001\245\247\073\250\132\025\163\156\081\235\114\068\121\161\156\080\008\241\042\234\042\213\085\196\157\197\215\035\200\017\215\040\052\011\173\066\084\104\115\017\229\127\205\244\109\096\108\061\182\084\070\168\173\161\178\033\047\039\248\113\064\054\226\157\072\157\032\122\074\120\051\226\078\009\157\194\175\066\151\208\237\162\139\255\117\210\055\202\088\229\136\016\182\107\243\112\130\047\007\152\162\175\087\123\147\248\026\045\234\097\082\185\009\017\029\194\025\161\071\056\039\196\133\094\161\079\232\135\062\218\226\244\233\097\076\007\054\154\176\025\214\178\161\198\195\009\238\211\097\215\044\200\037\250\106\207\187\197\007\137\148\179\167\091\132\118\068\196\016\230\008\189\032\012\010\151\133\132\240\027\036\104\027\164\079\063\099\098\216\104\199\102\132\057\130\006\039\168\154\144\085\022\248\141\190\158\250\170\224\169\180\215\197\055\018\177\078\210\250\188\048\032\092\066\228\085\097\072\024\022\070\133\049\024\165\109\136\062\009\198\012\096\163\027\155\081\230\208\157\160\182\131\042\140\166\173\224\153\005\217\068\095\079\253\074\109\207\215\185\196\159\038\114\078\074\095\068\204\117\097\068\184\041\220\022\146\194\029\225\119\184\067\219\109\250\140\048\038\129\141\094\108\158\118\057\161\078\171\009\149\030\091\097\215\044\200\037\250\021\028\071\001\138\082\152\212\084\226\207\178\167\157\116\190\066\100\111\033\112\066\152\018\238\010\051\194\044\204\208\054\069\159\036\099\134\177\049\136\205\179\154\019\034\204\125\130\181\084\105\091\193\119\022\100\027\125\117\214\171\125\031\162\056\181\144\162\049\077\252\053\210\123\028\081\211\194\061\225\190\240\064\088\016\030\193\002\109\247\233\051\205\152\113\108\092\211\156\016\099\174\022\230\014\105\245\064\221\017\124\103\193\110\014\216\045\250\122\234\055\081\164\186\073\085\037\254\006\145\156\036\202\243\136\077\009\079\132\180\176\008\105\218\082\244\153\103\204\036\054\110\104\078\232\101\174\118\230\214\183\066\054\089\240\047\007\248\169\252\101\090\244\143\115\065\105\032\029\207\080\172\046\146\178\099\044\220\073\233\057\225\033\226\028\161\203\194\083\225\185\240\002\158\211\182\076\159\020\099\230\176\145\196\230\021\230\056\207\156\081\214\080\207\154\106\092\181\096\207\019\193\111\250\235\149\063\160\069\191\153\179\058\070\197\078\176\111\199\137\222\028\233\253\088\088\018\158\009\043\194\170\176\038\172\195\026\109\043\244\089\098\204\002\054\038\177\057\204\028\003\204\217\193\026\084\022\004\012\039\066\078\014\112\167\191\186\244\084\107\123\095\143\126\156\099\235\058\197\107\130\020\126\136\144\101\034\237\136\124\037\188\017\222\010\027\240\150\182\087\244\121\193\152\199\216\152\197\230\045\230\184\196\156\122\022\132\180\099\081\093\142\246\220\006\126\028\096\074\255\048\071\209\041\110\109\253\068\102\132\116\157\102\031\167\136\166\035\232\165\240\026\193\239\132\140\176\009\025\218\054\232\243\146\049\075\216\152\199\102\146\057\018\204\217\195\026\026\089\147\159\109\144\149\003\244\234\111\074\255\078\174\174\023\184\192\220\036\082\247\040\102\105\082\122\021\097\127\032\246\189\240\081\248\019\062\210\150\161\207\107\198\060\195\198\035\108\078\048\199\085\230\060\199\026\188\182\129\233\052\248\143\003\252\238\127\085\253\131\028\063\173\124\120\137\083\157\135\184\200\076\113\156\165\072\227\021\082\123\003\129\031\132\079\194\150\176\013\091\180\125\160\207\006\099\086\176\145\194\230\020\115\012\049\103\156\053\180\178\166\160\118\026\248\170\003\126\029\080\225\114\128\218\255\093\028\075\151\041\080\073\046\052\015\056\214\158\018\201\055\164\248\123\132\058\162\063\011\127\193\103\218\062\209\231\029\099\086\177\241\004\155\119\153\099\152\057\123\089\131\170\003\065\143\227\048\039\007\152\206\127\189\000\182\113\030\247\177\039\071\185\210\206\080\189\211\028\111\107\020\185\012\169\190\133\224\047\194\087\248\066\219\022\125\050\140\089\195\070\026\155\051\204\049\202\156\125\172\161\205\085\008\077\247\129\188\029\160\159\000\017\205\001\253\124\162\027\227\094\063\203\158\093\164\144\173\147\210\155\236\247\109\162\238\008\255\027\190\210\182\077\159\077\198\172\099\099\017\155\179\204\049\198\156\253\154\003\034\134\147\192\058\160\144\014\040\185\045\080\242\069\176\100\142\193\146\191\008\217\171\176\253\048\100\063\014\219\047\068\074\254\043\049\251\165\168\253\090\220\254\048\098\127\026\179\063\142\218\159\199\237\003\018\246\017\025\251\144\148\125\076\206\062\040\105\031\149\181\015\075\219\199\229\237\011\019\246\149\025\251\210\148\125\109\206\190\056\105\095\157\181\047\079\151\194\235\243\255\000\193\193\205\108\181\137\075\157\000\000\000\000\073\069\078\068\174\066\096\130"
 	local effectAssets = {}
 	local function effectImage(kind, bytes, fallback)
 		if effectAssets[kind] then return effectAssets[kind] end
@@ -5075,133 +5081,92 @@ return function(Lib)
 		if type(custom) == "string" and custom ~= "" then return custom end
 		return effectImage("halo", GLOW_PNG, "")
 	end
-	local CHAMS_PARTICLE_PRESETS = {
-		Sparkles = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 24, Size = 0.45, Speed = 1.2, Lifetime = 1.3 },
-		Embers = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 28, Size = 0.42, Speed = 2.0, Lifetime = 1.4 },
-		Snow = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 26, Size = 0.36, Speed = 0.65, Lifetime = 1.8 },
-		Smoke = { Texture = "rbxasset://textures/particles/smoke_main.dds", Rate = 14, Size = 0.95, Speed = 0.8, Lifetime = 1.6 },
-		Orb = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 14, Size = 0.65, Speed = 0.55, Lifetime = 1.5 },
-	}
 	local CHAMS_PRESETS = {
-		["Neon Pulse"] = {
-			ChamsMesh = true, ChamsMaterial = "Neon", ChamsColorMode = "Gradient",
-			ChamsColor = Color3.fromRGB(198, 149, 99), ChamsColor2 = Color3.fromRGB(105, 110, 255),
-			ChamsOutlineColor = Color3.fromRGB(180, 240, 255), ChamsTransparency = 0.55,
-			ChamsOutlineTransparency = 0.2, ChamsReflectance = 0.15,
-			ChamsAnimation = "Pulse", ChamsAnimSpeed = 1.2, ChamsParticles = false, ChamsParticlePreset = "Sparkles",
-		},
-		ForceField = {
-			ChamsMesh = true, ChamsMaterial = "ForceField", ChamsColorMode = "Gradient",
-			ChamsColor = Color3.fromRGB(90, 200, 255), ChamsColor2 = Color3.fromRGB(150, 95, 255),
-			ChamsOutlineColor = Color3.fromRGB(180, 245, 255), ChamsTransparency = 0.4,
-			ChamsOutlineTransparency = 0.15, ChamsReflectance = 0.1,
-			ChamsAnimation = "Scanline", ChamsAnimSpeed = 1.4, ChamsParticles = true, ChamsParticlePreset = "Sparkles",
-		},
-		Crystal = {
-			ChamsMesh = true, ChamsMaterial = "Glass", ChamsColorMode = "Gradient",
-			ChamsColor = Color3.fromRGB(165, 235, 255), ChamsColor2 = Color3.fromRGB(235, 248, 255),
-			ChamsOutlineColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.45,
-			ChamsOutlineTransparency = 0.1, ChamsReflectance = 0.45,
-			ChamsAnimation = "Wave", ChamsAnimSpeed = 1.0, ChamsParticles = true, ChamsParticlePreset = "Snow",
-		},
-		Ember = {
-			ChamsMesh = true, ChamsMaterial = "Neon", ChamsColorMode = "Gradient",
-			ChamsColor = Color3.fromRGB(255, 115, 65), ChamsColor2 = Color3.fromRGB(255, 210, 105),
-			ChamsOutlineColor = Color3.fromRGB(255, 165, 95), ChamsTransparency = 0.5,
-			ChamsOutlineTransparency = 0.2, ChamsReflectance = 0.1,
-			ChamsAnimation = "Wave", ChamsAnimSpeed = 1.5, ChamsParticles = true, ChamsParticlePreset = "Embers",
-		},
-		Rainbow = {
-			ChamsMesh = true, ChamsMaterial = "Neon", ChamsColorMode = "Rainbow",
-			ChamsOutlineColor = Color3.fromRGB(255, 255, 255), ChamsTransparency = 0.5,
-			ChamsOutlineTransparency = 0.2, ChamsReflectance = 0.2,
-			ChamsAnimation = "Rainbow", ChamsAnimSpeed = 1.0, ChamsParticles = false, ChamsParticlePreset = "Sparkles",
-		},
-		Phantom = {
-			ChamsMesh = true, ChamsMaterial = "SmoothPlastic", ChamsColorMode = "Solid",
-			ChamsColor = Color3.fromRGB(145, 130, 210), ChamsColor2 = Color3.fromRGB(215, 205, 255),
-			ChamsOutlineColor = Color3.fromRGB(215, 205, 255), ChamsTransparency = 0.72,
-			ChamsOutlineTransparency = 0.15, ChamsReflectance = 0.05,
-			ChamsAnimation = "Breathe", ChamsAnimSpeed = 0.8, ChamsParticles = true, ChamsParticlePreset = "Smoke",
-		},
-		Cyber = {
-			ChamsMesh = true, ChamsMaterial = "ForceField", ChamsColorMode = "Gradient",
-			ChamsColor = Color3.fromRGB(0, 255, 195), ChamsColor2 = Color3.fromRGB(255, 65, 185),
-			ChamsOutlineColor = Color3.fromRGB(120, 255, 230), ChamsTransparency = 0.42,
-			ChamsOutlineTransparency = 0.15, ChamsReflectance = 0.25,
-			ChamsAnimation = "Scanline", ChamsAnimSpeed = 1.8, ChamsParticles = true, ChamsParticlePreset = "Orb",
-		},
-		Minimal = {
-			ChamsMesh = false, ChamsMaterial = "Neon", ChamsColorMode = "Solid",
-			ChamsColor = Color3.fromRGB(198, 149, 99), ChamsColor2 = Color3.fromRGB(198, 149, 99),
-			ChamsOutlineColor = Color3.fromRGB(255, 235, 210), ChamsTransparency = 0.65,
-			ChamsOutlineTransparency = 0.2, ChamsReflectance = 0,
-			ChamsAnimation = "None", ChamsAnimSpeed = 1.0, ChamsParticles = false, ChamsParticlePreset = "Sparkles",
-		},
+		["Violet Plasma"]    = { Url = "https://i.imgur.com/ma25Rsm.png",  Tint = Color3.fromRGB(139, 103, 255) },
+		["Purple Lightning"] = { Url = "https://i.imgur.com/qCMlTcZ.jpeg", Tint = Color3.fromRGB(207, 117, 255) },
+		["Emerald Energy"]   = { Url = "https://i.imgur.com/qCMlTcZ.jpeg", Tint = Color3.fromRGB(71, 255, 188) },
+		["Solar Fire"]       = { Url = "https://i.imgur.com/qCMlTcZ.jpeg", Tint = Color3.fromRGB(255, 105, 62) },
+		["Arctic Lightning"] = { Url = "https://i.imgur.com/QlKfFQe.jpeg", Tint = Color3.fromRGB(113, 190, 255) },
+		["Gold"]             = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_gold.png",      Tint = Color3.fromRGB(255, 208, 70) },
+		["Hearts"]           = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_hearts.png",    Tint = Color3.fromRGB(255, 95, 155) },
+		["Ice"]              = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_ice.png",       Tint = Color3.fromRGB(125, 225, 255) },
+		["Lava"]             = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_lava.png",      Tint = Color3.fromRGB(255, 92, 40) },
+		["Lightning"]        = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_lightning.png", Tint = Color3.fromRGB(165, 145, 255) },
+		["Money"]            = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_money.png",     Tint = Color3.fromRGB(85, 235, 125) },
+		["Sakura"]           = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_sakura.png",    Tint = Color3.fromRGB(255, 160, 205) },
+		["Toxic"]            = { Url = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/assets/chams_toxic.png",     Tint = Color3.fromRGB(145, 255, 70) },
+	}
+	local CHAMS_PRESET_NAMES = {
+		"Violet Plasma", "Purple Lightning", "Emerald Energy", "Solar Fire", "Arctic Lightning",
+		"Gold", "Hearts", "Ice", "Lava", "Lightning", "Money", "Sakura", "Toxic",
 	}
 	Lib.ChamsPresets = CHAMS_PRESETS
-	Lib.ChamsParticlePresets = CHAMS_PARTICLE_PRESETS
+	Lib.ChamsPresetNames = CHAMS_PRESET_NAMES
 
-	-- Material names are validated rather than indexing Enum with arbitrary input.
-	local function chamsMaterial(s)
-		local name = tostring(s.ChamsMaterial or "Neon")
-		for _, material in ipairs(Enum.Material:GetEnumItems()) do
-			if material.Name == name then return material end
+	local ContentProvider = game:GetService("ContentProvider")
+	local chamsAssetCache = {}
+	local function resolveChamsTexture(presetName)
+		local preset = CHAMS_PRESETS[presetName] or CHAMS_PRESETS["Violet Plasma"]
+		if not preset then return "" end
+		if chamsAssetCache[preset.Url] then return chamsAssetCache[preset.Url] end
+		local asset = Lib:WebImage(preset.Url)
+		if type(asset) == "string" and asset ~= "" then
+			chamsAssetCache[preset.Url] = asset
+			pcall(function() ContentProvider:PreloadAsync({ asset }) end)
+			return asset
 		end
-		return Enum.Material.Neon
+		return ""
 	end
-	local function chamsAnimName(s)
-		if s.ChamsAnimation ~= nil then return tostring(s.ChamsAnimation) end
-		if s.ChamsColorMode == "Rainbow" then return "Rainbow" end
-		return s.ChamsPulse and "Pulse" or "None"
-	end
-	local function isChamsAnimated(s)
-		return chamsAnimName(s) ~= "None" or s.ChamsColorMode == "Rainbow"
-	end
-	local function chamsStyle(s, clock, height)
-		local first, second = s.ChamsColor, s.ChamsColor2 or s.ChamsColor
-		local h = math.clamp(height or 0.5, 0, 1)
-		local anim = chamsAnimName(s)
-		local speed = math.clamp(tonumber(s.ChamsAnimSpeed or s.ChamsPulseSpeed) or 1.2, 0, 5)
-		local color = s.ChamsColorMode == "Solid" and first or first:Lerp(second, h)
-		local transparency = math.clamp(tonumber(s.ChamsTransparency) or 0.55, 0, 1)
 
-		if anim == "Rainbow" or s.ChamsColorMode == "Rainbow" then
-			color = Color3.fromHSV((clock * 0.12 * math.max(speed, 0.2) + h * 0.22) % 1, 0.8, 1)
-		elseif anim == "Wave" then
-			local wave = math.sin(clock * speed * 3.2 - h * math.pi * 2) * 0.5 + 0.5
-			color = first:Lerp(second, wave)
-			transparency = math.clamp(transparency + (wave - 0.5) * 0.2 * math.min(transparency, 1 - transparency) * 2, 0, 1)
-		elseif anim == "Scanline" then
-			local scanPos = (clock * speed * 0.65) % 1
-			local dist = math.abs(scanPos - h)
-			local band = math.max(0, 1 - dist * 5.5)
-			color = color:Lerp(WHITE, band * 0.65)
-			transparency = math.clamp(transparency - band * 0.35, 0, 1)
-		elseif anim == "Strobe" then
-			local beat = math.sin(clock * speed * math.pi * 3) * 0.5 + 0.5
-			local sharp = beat * beat
-			color = first:Lerp(second, sharp)
-			transparency = math.clamp(transparency - sharp * 0.22, 0, 1)
-		elseif anim == "Pulse" or anim == "Breathe" then
-			local amount = math.clamp(tonumber(s.ChamsPulseAmount) or 0.18, 0, 0.5)
-			if anim == "Breathe" then amount = amount * 1.25 end
-			transparency = math.clamp(transparency + math.sin(clock * speed * math.pi * 2) * amount * math.min(transparency, 1 - transparency), 0, 1)
+	--- Downloads and preloads all Chams textures, built-in backgrounds, and ESP effect images so everything runs smoothly.
+	function Lib:PreloadAssets(opts)
+		opts = opts or {}
+		if self._assetsPreloaded and not opts.Force then return true end
+		local urls = {}
+		local seen = {}
+		local function queue(url)
+			if type(url) == "string" and url:match("^https?://") and not seen[url] then
+				seen[url] = true
+				urls[#urls + 1] = url
+			end
 		end
-		return color, transparency
+		for _, preset in pairs(CHAMS_PRESETS) do queue(preset.Url) end
+		if opts.IncludeBackgrounds ~= false then
+			for _, url in pairs(Lib.Backgrounds) do queue(url) end
+		end
+		local remaining = #urls
+		local preloadList = {}
+		local fill = getFillImage()
+		if type(fill) == "string" and fill ~= "" then preloadList[#preloadList + 1] = fill end
+		local glow = glowImage()
+		if type(glow) == "string" and glow ~= "" then preloadList[#preloadList + 1] = glow end
+		for _, url in ipairs(urls) do
+			task.spawn(function()
+				local asset = Lib:WebImage(url)
+				if type(asset) == "string" and asset ~= "" then
+					chamsAssetCache[url] = asset
+					preloadList[#preloadList + 1] = asset
+				end
+				remaining -= 1
+			end)
+		end
+		local deadline = os.clock() + (tonumber(opts.Timeout) or 12)
+		while remaining > 0 and os.clock() < deadline do
+			task.wait(0.03)
+		end
+		if #preloadList > 0 then
+			pcall(function() ContentProvider:PreloadAsync(preloadList) end)
+		end
+		self._assetsPreloaded = true
+		return true
 	end
 
 	--- Builds the 2D pieces shared by the in-game ESP and the menu preview.
 	local function buildParts(parent, preview)
-		local o = { Version = -1, Preview = preview == true, PreviewParticles = {}, CornerLines = {}, Box3DLines = {}, SkeletonLines = {} }
+		local o = { Version = -1, Preview = preview == true, CornerLines = {}, Box3DLines = {}, SkeletonLines = {} }
 		o.Glow = C("ImageLabel", { BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Slice,
 			SliceCenter = Rect.new(36, 36, 92, 92), ImageTransparency = 1, Visible = false, Parent = parent })
 		o.GlowGradient = C("UIGradient", { Rotation = 90, Parent = o.Glow })
-		-- Used in ViewportFrame previews, where Roblox does not render ParticleEmitters.
-		for i = 1, preview and 24 or 0 do
-			o.PreviewParticles[i] = C("ImageLabel", { BackgroundTransparency = 1, Image = "", ImageTransparency = 1,
-				AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
-		end
 		o.Box = C("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Visible = false, Parent = parent })
 		C("UICorner", { CornerRadius = UDim.new(0, 3), Parent = o.Box })
 		o.FillBottom = fillLayer(o.Box, false) -- second colour, strongest at the feet
@@ -5252,12 +5217,6 @@ return function(Lib)
 		o.Glow.Image = s.Glow and glowImage() or ""
 		o.Glow.ImageTransparency = 1 - math.clamp(tonumber(s.GlowIntensity) or 0.95, 0, 1)
 		o.BoxStroke.Thickness = s.Glow and 1.8 or 1.5
-		if o.Preview and s.ChamsParticles then
-			local pPreset = CHAMS_PARTICLE_PRESETS[s.ChamsParticlePreset]
-			local tex = s.ChamsParticleTexture or (pPreset and pPreset.Texture) or ""
-			local image = tex:find("smoke") and tex or effectImage("particle", PARTICLE_PNG, "rbxasset://textures/particles/sparkles_main.dds")
-			for _, particle in ipairs(o.PreviewParticles) do particle.Image = image end
-		end
 		local image = s.Fill and getFillImage() or ""
 		if type(s.FillImage) == "string" and s.FillImage:match("^https?://") and s.Fill then
 			task.spawn(function()
@@ -5294,20 +5253,6 @@ return function(Lib)
 			o.Glow.Position = UDim2.fromOffset(x - radius, y - radius)
 			o.Glow.Size = UDim2.fromOffset(w + radius * 2, h + radius * 2)
 			o.Glow.SliceScale = radius / 24
-		end
-		local clock = os.clock()
-		local count = math.clamp(math.floor(tonumber(s.ChamsParticleRate) or 18), 0, 24)
-		for i, particle in ipairs(o.PreviewParticles) do
-			particle.Visible = o.Preview == true and s.Chams and s.ChamsParticles and i <= count
-			if particle.Visible then
-				local phase = (clock * math.clamp(tonumber(s.ChamsParticleSpeed) or 0.7, 0, 5) * 0.35 + i * 0.618034) % 1
-				local side = math.sin(i * 12.9898) * 0.5 + 0.5
-				particle.Position = UDim2.fromOffset(x + w * side + math.sin(clock + i) * 8, y + h * (1 - phase))
-				local size = math.clamp(tonumber(s.ChamsParticleSize) or 0.45, 0.05, 3) * 26
-				particle.Size = UDim2.fromOffset(size, size)
-				particle.ImageColor3 = chamsStyle(s, clock, phase)
-				particle.ImageTransparency = 1 - math.sin(phase * math.pi) * 0.8
-			end
 		end
 		if o.Box.Visible then
 			o.Box.Position = UDim2.fromOffset(x, y); o.Box.Size = UDim2.fromOffset(w, h)
@@ -5443,206 +5388,443 @@ return function(Lib)
 		for i = 1, 8 do o.CornerLines[i].Visible = false end
 		for i = 1, 12 do o.Box3DLines[i].Visible = false end
 		for i = 1, 14 do o.SkeletonLines[i].Visible = false end
-		for _, particle in ipairs(o.PreviewParticles) do particle.Visible = false end
 		o.Tracer.Visible = false; o.NameLabel.Visible = false; o.DistanceLabel.Visible = false; o.WeaponLabel.Visible = false
 		if o.Arrow then o.Arrow.Visible = false end
 	end
 
-	local bulkParts, bulkCFrames = {}, {}
-	local CHAMS_SIZE_OFFSET = Vector3.new(0.012, 0.012, 0.012)
+	local ALL_FACES = Enum.NormalId:GetEnumItems()
+	local FIVE_FACES = {
+		Enum.NormalId.Front,
+		Enum.NormalId.Back,
+		Enum.NormalId.Left,
+		Enum.NormalId.Right,
+		Enum.NormalId.Top,
+	}
+	local HAND_FOOT_PARTS = {
+		LeftHand = true, RightHand = true,
+		LeftFoot = true, RightFoot = true,
+	}
+	local Chams = {
+		Gui = nil, Viewport = nil, UIScale = nil, World = nil, Camera = nil,
+		Records = {}, PlayerConns = {}, MoveParts = {}, MoveCFrames = {},
+		ActiveTexture = "", LoadGen = 0,
+		Scroll = 0, Elapsed = 0, TexAccum = 0, TexTick = 0,
+		LastCamCF = nil, LastFov = nil, LastImageTrans = nil, LastResScale = nil,
+		LastPreset = nil, LastColor = nil, LastStuds = nil, LastTexTrans = nil,
+		LastStructKey = nil, CachedMyRoot = nil,
+	}
 
-	local function clearChamsCopies(o)
-		if o.ChamsCopies then
-			for _, entry in ipairs(o.ChamsCopies) do
-				if entry.Copy then entry.Copy:Destroy() end
-			end
-			o.ChamsCopies = nil
+	local function disconnectList(t)
+		for _, c in ipairs(t) do
+			if c.Connected then c:Disconnect() end
 		end
+		table.clear(t)
 	end
-	local function clearChams(o)
-		clearChamsCopies(o)
-		if o.ChamsParticlePart then o.ChamsParticlePart:Destroy() end
-		if o.ChamsFolder then o.ChamsFolder:Destroy() end
-		o.ChamsFolder, o.ChamsEmitter, o.ChamsParticlePart = nil, nil, nil
-		o.ChamsLastParticleCF = nil
-		o.ChamsVersion = -1
-		o.ChamsActive = false
-		o.ChamsParticlesOn = false
-	end
-	local function buildChams(o, needMesh, needParticles, includeTools)
-		local char = o.Character
-		if not char then clearChams(o); return end
-		if (needMesh or needParticles) and (not o.ChamsFolder or not o.ChamsFolder.Parent) then
-			o.ChamsFolder = C("Folder", { Name = "LatteChams", Parent = workspace })
+
+	local function removeChamsCharacter(player)
+		local rec = Chams.Records[player]
+		if not rec then return end
+		Chams.Records[player] = nil
+		disconnectList(rec.Connections)
+		for _, entry in pairs(rec.Parts) do
+			disconnectList(entry.Conns)
 		end
-		if needMesh then
-			clearChamsCopies(o)
-			o.ChamsCopies = {}
-			for _, source in ipairs(char:GetDescendants()) do
-				if source:IsA("BasePart") and source.Name ~= "HumanoidRootPart" and source.Transparency < 1
-					and (includeTools or not source:FindFirstAncestorOfClass("Tool")) and #o.ChamsCopies < 32 then
-					local copy
-					pcall(function()
-						local was = source.Archivable
-						source.Archivable = true
-						local ok, result = pcall(function() return source:Clone() end)
-						source.Archivable = was
-						if ok then copy = result end
-					end)
-					if copy then
-						for _, child in ipairs(copy:GetDescendants()) do
-							if child:IsA("SpecialMesh") then child.TextureId = "" else child:Destroy() end
-						end
-						if copy:IsA("MeshPart") then copy.TextureID = "" end
-						copy.Anchored = true; copy.CanCollide = false; copy.CanTouch = false; copy.CanQuery = false
-						copy.CastShadow = false; copy.Massless = true; copy.Transparency = 1
-						copy.Size = source.Size + CHAMS_SIZE_OFFSET * (o.Scale or 1)
-						copy.Parent = o.ChamsFolder
-						table.insert(o.ChamsCopies, { Source = source, Copy = copy, LastCFrame = nil })
-					end
-				end
+		if rec.Model then rec.Model:Destroy() end
+	end
+
+	local function removeChamsPart(rec, source)
+		local entry = rec.Parts[source]
+		if not entry then return end
+		disconnectList(entry.Conns)
+		entry.Copy:Destroy()
+		rec.Parts[source] = nil
+		rec.Count -= 1
+	end
+
+	local function isChamsEnemy(player, s)
+		if not s.TeamCheck then return true end
+		if player == LocalPlayer then return s.SelfChams == true end
+		local ok, result = pcall(function()
+			return LocalPlayer and LocalPlayer.Team ~= player.Team
+		end)
+		return ok and result
+	end
+
+	local function addChamsPart(rec, source)
+		local s = ESP.Settings
+		if not ESP.Created or not source:IsA("BasePart") or rec.Parts[source] then return end
+		local maxParts = math.clamp(math.floor(tonumber(s.ChamsMaxParts) or 20), 1, 64)
+		if source.Name == "HumanoidRootPart" or rec.Count >= maxParts then return end
+		if s.ChamsSkipHandsAndFeet and HAND_FOOT_PARTS[source.Name] then return end
+		if not s.ChamsAccessories and source:FindFirstAncestorWhichIsA("Accessory") then return end
+		if not rec.IsLocal and source:FindFirstAncestorOfClass("Tool") then return end
+
+		local was = source.Archivable
+		source.Archivable = true
+		local ok, copy = pcall(source.Clone, source)
+		source.Archivable = was
+		if not ok or not copy then return end
+
+		for _, child in ipairs(copy:GetChildren()) do
+			if child:IsA("SpecialMesh") then
+				child.TextureId = ""
+			else
+				child:Destroy()
 			end
+		end
+		if copy:IsA("MeshPart") then copy.TextureID = "" end
+
+		copy.Anchored = true
+		copy.CanCollide = false
+		copy.CanTouch = false
+		copy.CanQuery = false
+		copy.CastShadow = false
+		copy.Massless = true
+		copy.Reflectance = 0
+		copy.Material = Enum.Material.SmoothPlastic
+		copy.Color = s.ChamsColor
+		copy.Transparency = 0
+
+		local textures
+		if not s.ChamsTextureHandsAndFeet and HAND_FOOT_PARTS[source.Name] then
+			textures = {}
 		else
-			clearChamsCopies(o)
+			local faceList = (s.ChamsLimbSideFacesOnly ~= false) and FIVE_FACES or ALL_FACES
+			local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
+			local texTrans = math.clamp(tonumber(s.ChamsTextureTransparency) or 0.12, 0, 1)
+			textures = table.create(#faceList)
+			for _, face in ipairs(faceList) do
+				local tex = Instance.new("Texture")
+				tex.Name = "Energy"
+				tex.Face = face
+				tex.Texture = Chams.ActiveTexture
+				tex.StudsPerTileU = studs
+				tex.StudsPerTileV = studs
+				tex.Transparency = texTrans
+				tex.Parent = copy
+				textures[#textures + 1] = tex
+			end
 		end
-		if needParticles and (not o.ChamsEmitter or not o.ChamsEmitter.Parent) then
-			if o.ChamsParticlePart then o.ChamsParticlePart:Destroy() end
-			local part = C("Part", {
-				Name = "LatteChamsParticles", Size = Vector3.new(2.5, 4.5, 1.5) * (o.Scale or 1),
-				Transparency = 1, Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false,
-				CastShadow = false, Massless = true, Parent = o.ChamsFolder,
-			})
-			o.ChamsParticlePart = part
-			o.ChamsLastParticleCF = nil
-			o.ChamsEmitter = C("ParticleEmitter", {
-				Enabled = false, Rate = 0, LightEmission = 1, LightInfluence = 0, ZOffset = 1.2,
-				SpreadAngle = Vector2.new(180, 180), LockedToPart = false, Parent = part,
-			})
+
+		local hidden = source.Transparency >= 1 or (rec.IsLocal and source.LocalTransparencyModifier >= 1)
+		local entry = {
+			Source = source, Copy = copy, Textures = textures,
+			LastCFrame = source.CFrame, Hidden = hidden, Conns = {},
+		}
+		copy.Parent = hidden and nil or rec.Model
+
+		local function syncVisibility()
+			if not ESP.Created or not rec.Model then return end
+			local isHidden = source.Transparency >= 1 or (rec.IsLocal and source.LocalTransparencyModifier >= 1)
+			if isHidden == entry.Hidden then return end
+			entry.Hidden = isHidden
+			if not isHidden then
+				local cf = source.CFrame
+				copy.CFrame = cf
+				entry.LastCFrame = cf
+			end
+			copy.Parent = isHidden and nil or rec.Model
 		end
-		o.ChamsDirty = false
-		o.ChamsVersion = -1
+
+		table.insert(entry.Conns, source:GetPropertyChangedSignal("Transparency"):Connect(syncVisibility))
+		if rec.IsLocal then
+			table.insert(entry.Conns, source:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(syncVisibility))
+		end
+		table.insert(entry.Conns, source:GetPropertyChangedSignal("Size"):Connect(function()
+			copy.Size = source.Size
+		end))
+
+		rec.Parts[source] = entry
+		rec.Count += 1
 	end
-	local function updateChams(o, s, show, clock, onScreen, pivotPos, includeTools)
-		local enabled = show and (includeTools and s.SelfChams or s.Chams)
-		if not enabled then
-			if o.ChamsActive then
-				o.ChamsActive = false
-				o.Highlight.Enabled = false; o.Highlight.Adornee = nil
-				if o.ChamsCopies then
-					for _, entry in ipairs(o.ChamsCopies) do entry.Copy.Transparency = 1 end
+
+	local function trackChamsCharacter(player, character)
+		removeChamsCharacter(player)
+		if not ESP.Created or not character or not Chams.World then return end
+		local s = ESP.Settings
+		if player == LocalPlayer and not s.SelfChams then return end
+		if not isChamsEnemy(player, s) then return end
+
+		local maxChars = math.clamp(math.floor(tonumber(s.ChamsMaxCharacters) or 8), 1, 32)
+		local count = 0
+		for _ in pairs(Chams.Records) do count += 1 end
+		if count >= maxChars then return end
+
+		local model = Instance.new("Model")
+		model.Name = player.Name .. "_Chams"
+		model.Parent = Chams.World
+
+		local rec = {
+			Character = character, Model = model, Parts = {}, Count = 0,
+			Connections = {}, Player = player, IsLocal = (player == LocalPlayer),
+			Root = character:FindFirstChild("HumanoidRootPart"), Visible = true,
+		}
+		Chams.Records[player] = rec
+
+		for _, d in ipairs(character:GetDescendants()) do
+			addChamsPart(rec, d)
+		end
+
+		table.insert(rec.Connections, character.ChildAdded:Connect(function(item)
+			if item.Name == "HumanoidRootPart" and item:IsA("BasePart") then
+				rec.Root = item
+			end
+		end))
+		table.insert(rec.Connections, character.DescendantAdded:Connect(function(item)
+			addChamsPart(rec, item)
+		end))
+		table.insert(rec.Connections, character.DescendantRemoving:Connect(function(item)
+			removeChamsPart(rec, item)
+		end))
+	end
+
+	local function trackChamsPlayer(player)
+		if Chams.PlayerConns[player] then return end
+		Chams.PlayerConns[player] = {
+			player.CharacterAdded:Connect(function(char) trackChamsCharacter(player, char) end),
+			player.CharacterRemoving:Connect(function() removeChamsCharacter(player) end),
+		}
+		if player.Character then
+			trackChamsCharacter(player, player.Character)
+		end
+	end
+
+	local function untrackChamsPlayer(player)
+		removeChamsCharacter(player)
+		local list = Chams.PlayerConns[player]
+		if list then disconnectList(list); Chams.PlayerConns[player] = nil end
+	end
+
+	local function rebuildAllChams()
+		for _, p in ipairs(Players:GetPlayers()) do
+			removeChamsCharacter(p)
+			if p.Character then trackChamsCharacter(p, p.Character) end
+		end
+	end
+
+	local function applyChamsTextures()
+		local s = ESP.Settings
+		local tint = s.ChamsColor
+		local texId = Chams.ActiveTexture
+		local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
+		local texTrans = math.clamp(tonumber(s.ChamsTextureTransparency) or 0.12, 0, 1)
+		for _, rec in pairs(Chams.Records) do
+			for _, entry in pairs(rec.Parts) do
+				entry.Copy.Color = tint
+				for _, tex in ipairs(entry.Textures) do
+					tex.Texture = texId
+					tex.StudsPerTileU = studs
+					tex.StudsPerTileV = studs
+					tex.Transparency = texTrans
 				end
 			end
-			if o.ChamsParticlesOn and o.ChamsEmitter then
-				o.ChamsParticlesOn = false
-				o.ChamsEmitter.Enabled = false
-				o.ChamsEmitter:Clear()
+		end
+	end
+
+	local function loadChamsPresetTexture(presetName)
+		local preset = CHAMS_PRESETS[presetName] or CHAMS_PRESETS["Violet Plasma"]
+		if not preset then return end
+		if chamsAssetCache[preset.Url] then
+			Chams.ActiveTexture = chamsAssetCache[preset.Url]
+			applyChamsTextures()
+			return
+		end
+		Chams.LoadGen += 1
+		local gen = Chams.LoadGen
+		task.spawn(function()
+			local asset = resolveChamsTexture(presetName)
+			if not ESP.Created or gen ~= Chams.LoadGen then return end
+			if asset ~= "" then
+				Chams.ActiveTexture = asset
+				applyChamsTextures()
 			end
+		end)
+	end
+
+	local function hookLocalRoot(char)
+		Chams.CachedMyRoot = char and char:FindFirstChild("HumanoidRootPart")
+		if char and not Chams.CachedMyRoot then
+			local c
+			c = char.ChildAdded:Connect(function(item)
+				if item.Name == "HumanoidRootPart" and item:IsA("BasePart") then
+					Chams.CachedMyRoot = item
+					if c.Connected then c:Disconnect() end
+				end
+			end)
+			ESP.Maid:Give(c)
+		end
+	end
+
+	local function updateChamsFrame(s, dt, cam)
+		local vp = Chams.Viewport
+		if not vp then return end
+		local active = s.Enabled and (s.Chams or s.SelfChams)
+		local vpSize = cam and cam.ViewportSize
+		if not active or not cam or vpSize.X <= 0 or vpSize.Y <= 0 then
+			if vp.Visible then vp.Visible = false end
 			return
 		end
 
-		local needMesh = s.ChamsMesh ~= false
-		local needParticles = s.ChamsParticles == true
-		if o.ChamsDirty or (needMesh and not o.ChamsCopies) or (needParticles and (not o.ChamsEmitter or not o.ChamsEmitter.Parent)) then
-			buildChams(o, needMesh, needParticles, includeTools)
-		elseif not needMesh and o.ChamsCopies then
-			clearChamsCopies(o)
+		local resScale = math.clamp(tonumber(s.ChamsResolution) or 0.7, 0.35, 1)
+		if resScale ~= Chams.LastResScale then
+			Chams.LastResScale = resScale
+			vp.Size = UDim2.fromScale(resScale, resScale)
+			if Chams.UIScale then Chams.UIScale.Scale = 1 / resScale end
 		end
 
-		local changed = o.ChamsVersion ~= ESP.Version
-		local animated = isChamsAnimated(s)
-
-		if not o.ChamsActive then
-			o.ChamsActive = true
-			o.Highlight.Adornee = o.Character
-			o.Highlight.Enabled = true
-			changed = true
+		local structKey = tostring(s.SelfChams) .. "|" .. tostring(s.TeamCheck) .. "|"
+			.. tostring(s.ChamsAccessories) .. "|" .. tostring(s.ChamsSkipHandsAndFeet) .. "|"
+			.. tostring(s.ChamsTextureHandsAndFeet) .. "|" .. tostring(s.ChamsLimbSideFacesOnly) .. "|"
+			.. tostring(s.ChamsMaxCharacters) .. "|" .. tostring(s.ChamsMaxParts)
+		if structKey ~= Chams.LastStructKey then
+			Chams.LastStructKey = structKey
+			rebuildAllChams()
 		end
 
-		local color, transparency
-		if changed or animated then
-			color, transparency = chamsStyle(s, clock, 0.5)
-			o.Highlight.FillColor = color
-			o.Highlight.FillTransparency = needMesh and math.clamp(transparency + 0.3, 0.55, 0.92) or transparency
-			if changed then
-				o.Highlight.OutlineColor = s.ChamsOutlineColor or color
-				o.Highlight.OutlineTransparency = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.2, 0, 1)
+		local presetName = s.ChamsPreset or "Violet Plasma"
+		if presetName ~= Chams.LastPreset then
+			Chams.LastPreset = presetName
+			loadChamsPresetTexture(presetName)
+		end
+
+		if s.ChamsColor ~= Chams.LastColor or s.ChamsTextureStuds ~= Chams.LastStuds or s.ChamsTextureTransparency ~= Chams.LastTexTrans then
+			Chams.LastColor = s.ChamsColor
+			Chams.LastStuds = s.ChamsTextureStuds
+			Chams.LastTexTrans = s.ChamsTextureTransparency
+			applyChamsTextures()
+		end
+
+		local hz = tonumber(s.ChamsUpdateHz) or 45
+		local texInterval = hz > 0 and (1 / hz) or 0
+		local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
+		local scrollSpeed = tonumber(s.ChamsScrollSpeed) or 0.65
+		local pulseSpeed = tonumber(s.ChamsPulseSpeed) or 1.35
+		local pulseAmt = tonumber(s.ChamsPulseAmount) or 0.055
+
+		Chams.TexAccum += dt
+		local updateTex = false
+		local stepDt = dt
+		local pulse = 0
+		if texInterval <= 0 then
+			updateTex = true
+		elseif Chams.TexAccum >= texInterval then
+			Chams.TexAccum = Chams.TexAccum % texInterval
+			updateTex = true
+			stepDt = texInterval
+		end
+		if updateTex then
+			Chams.TexTick += 1
+			Chams.Elapsed += stepDt
+			Chams.Scroll = (Chams.Scroll + stepDt * scrollSpeed) % studs
+			pulse = math.sin(Chams.Elapsed * pulseSpeed * math.pi * 2) * pulseAmt
+		end
+
+		local scroll = Chams.Scroll
+		local negScroll = -scroll
+		local myRoot = Chams.CachedMyRoot
+		if myRoot and not myRoot.Parent then
+			Chams.CachedMyRoot = nil
+			myRoot = nil
+		end
+		local myPos = myRoot and myRoot.Position
+		local maxDist = tonumber(s.MaxDistance) or 2000
+		local farDist = tonumber(s.ChamsFarStagger) or 65
+		local cullFrustum = s.ChamsFrustumCull ~= false
+		local marginX, marginY = vpSize.X * 0.06, vpSize.Y * 0.08
+		local hasScroll = scrollSpeed ~= 0
+
+		local recIdx = 0
+		local anyInView = false
+		table.clear(Chams.MoveParts)
+		table.clear(Chams.MoveCFrames)
+
+		for _, rec in pairs(Chams.Records) do
+			if not rec.IsLocal and not s.Chams then
+				if rec.Visible then
+					rec.Visible = false
+					if rec.Model then rec.Model.Parent = nil end
+				end
+				continue
+			end
+			recIdx += 1
+			local root = rec.Root
+			if root and root.Parent ~= rec.Character then
+				rec.Root = nil
+				root = nil
+			end
+
+			local dist = nil
+			if not rec.IsLocal and maxDist > 0 and myPos and root then
+				dist = (root.Position - myPos).Magnitude
+				local visible = dist <= (rec.Visible and (maxDist + 10) or maxDist)
+				if visible ~= rec.Visible then
+					rec.Visible = visible
+					if rec.Model then rec.Model.Parent = visible and Chams.World or nil end
+				end
+			elseif not rec.Visible then
+				rec.Visible = true
+				if rec.Model then rec.Model.Parent = Chams.World end
+			end
+			if not rec.Visible then continue end
+
+			if cullFrustum and root and (not dist or dist > 16) then
+				local vpPos = cam:WorldToViewportPoint(root.Position)
+				if vpPos.Z < -4 then
+					continue
+				elseif vpPos.Z >= 0 and (
+					vpPos.X < -marginX or vpPos.X > vpSize.X + marginX
+					or vpPos.Y < -marginY or vpPos.Y > vpSize.Y + marginY
+				) then
+					continue
+				end
+			end
+
+			anyInView = true
+			local doScroll = updateTex and hasScroll
+				and (farDist <= 0 or not dist or dist <= farDist or ((recIdx + Chams.TexTick) % 2 == 0))
+
+			for _, entry in pairs(rec.Parts) do
+				if entry.Hidden then continue end
+				local cf = entry.Source.CFrame
+				if cf ~= entry.LastCFrame then
+					entry.LastCFrame = cf
+					Chams.MoveParts[#Chams.MoveParts + 1] = entry.Copy
+					Chams.MoveCFrames[#Chams.MoveCFrames + 1] = cf
+				end
+				if doScroll then
+					for _, tex in ipairs(entry.Textures) do
+						tex.OffsetStudsU = scroll
+						tex.OffsetStudsV = negScroll
+					end
+				end
 			end
 		end
 
-		local pivotY = pivotPos and pivotPos.Y or o.Character:GetPivot().Position.Y
-		if needMesh and o.ChamsCopies and onScreen then
-			local material = changed and chamsMaterial(s)
-			local matVariant = changed and tostring(s.ChamsMaterialVariant or "")
-			local reflectance = changed and math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1)
-			for _, entry in ipairs(o.ChamsCopies) do
-				local source, copy = entry.Source, entry.Copy
-				if source.Parent then
-					local cf = source.CFrame
-					if entry.LastCFrame ~= cf then
-						entry.LastCFrame = cf
-						bulkParts[#bulkParts + 1] = copy
-						bulkCFrames[#bulkCFrames + 1] = cf
-					end
-					if changed or animated then
-						local height = math.clamp(0.5 - (source.Position.Y - pivotY) / (5.5 * (o.Scale or 1)), 0, 1)
-						copy.Color, copy.Transparency = chamsStyle(s, clock, height)
-					end
-					if changed then
-						copy.Material = material
-						copy.MaterialVariant = matVariant
-						copy.Reflectance = reflectance
-					end
-				elseif copy.Transparency < 1 then
-					copy.Transparency = 1
+		if anyInView ~= vp.Visible then vp.Visible = anyInView end
+		if anyInView then
+			local camCF = cam:GetRenderCFrame()
+			if camCF ~= Chams.LastCamCF then
+				Chams.Camera.CFrame = camCF
+				Chams.LastCamCF = camCF
+			end
+			local fov = cam.FieldOfView
+			if fov ~= Chams.LastFov then
+				Chams.Camera.FieldOfView = fov
+				Chams.LastFov = fov
+			end
+			if updateTex then
+				local bodyTrans = math.clamp(tonumber(s.ChamsTransparency) or 0.18, 0, 1)
+				local imgT = math.clamp(bodyTrans + pulse, 0, 1)
+				if not Chams.LastImageTrans or math.abs(imgT - Chams.LastImageTrans) > 0.002 then
+					vp.ImageTransparency = imgT
+					Chams.LastImageTrans = imgT
 				end
 			end
 		end
 
-		local emitter = o.ChamsEmitter
-		if emitter then
-			if needParticles then
-				if o.ChamsParticlePart and onScreen then
-					local root = o.Character:FindFirstChild("HumanoidRootPart") or o.Character:FindFirstChild("Torso") or o.Character:FindFirstChild("UpperTorso")
-					local pcf = root and root.CFrame or CFrame.new(pivotPos or o.Character:GetPivot().Position)
-					if o.ChamsLastParticleCF ~= pcf then
-						o.ChamsLastParticleCF = pcf
-						bulkParts[#bulkParts + 1] = o.ChamsParticlePart
-						bulkCFrames[#bulkCFrames + 1] = pcf
-					end
-				end
-				if changed then
-					local pPreset = CHAMS_PARTICLE_PRESETS[s.ChamsParticlePreset]
-					local tex = tostring(s.ChamsParticleTexture or (pPreset and pPreset.Texture) or "rbxasset://textures/particles/sparkles_main.dds")
-					local rate = math.clamp(tonumber(s.ChamsParticleRate) or (pPreset and pPreset.Rate) or 24, 0, 60)
-					local life = math.clamp(tonumber(s.ChamsParticleLifetime) or (pPreset and pPreset.Lifetime) or 1.3, 0.1, 4)
-					local speed = math.clamp(tonumber(s.ChamsParticleSpeed) or (pPreset and pPreset.Speed) or 1.2, 0, 5)
-					local size = math.clamp(tonumber(s.ChamsParticleSize) or (pPreset and pPreset.Size) or 0.45, 0.05, 3)
-					local pscale = o.Scale or 1
-					speed *= pscale; size *= pscale
-					emitter.ZOffset = 1.2 * pscale
-					emitter.Texture = tex
-					emitter.Rate = rate
-					emitter.Lifetime = NumberRange.new(life * 0.6, life)
-					emitter.Speed = NumberRange.new(speed * 0.5, speed)
-					emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.3), NumberSequenceKeypoint.new(0.25, size), NumberSequenceKeypoint.new(0.8, size * 0.7), NumberSequenceKeypoint.new(1, 0) })
-					emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.25, 0), NumberSequenceKeypoint.new(0.75, 0.15), NumberSequenceKeypoint.new(1, 1) })
-					emitter.Rotation = NumberRange.new(0, 360); emitter.RotSpeed = NumberRange.new(-60, 60)
-				end
-				if changed or animated then
-					local c = color or s.ChamsColor
-					emitter.Color = ColorSequence.new(c, s.ChamsColor2 or c)
-				end
-				if not o.ChamsParticlesOn then
-					o.ChamsParticlesOn = true
-					emitter.Enabled = true
-				end
-			elseif o.ChamsParticlesOn then
-				o.ChamsParticlesOn = false
-				emitter.Enabled = false
-				emitter:Clear()
-			end
+		if #Chams.MoveParts > 0 then
+			Chams.World:BulkMoveTo(Chams.MoveParts, Chams.MoveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
-		o.ChamsVersion = ESP.Version
 	end
 
 	local function rebuildParts(o)
@@ -5657,7 +5839,6 @@ return function(Lib)
 		o.Dirty = false
 	end
 	local function setCharacter(o, char, includeTools)
-		clearChams(o)
 		for _, c in ipairs(o.CharConns) do c:Disconnect() end
 		o.CharConns = {}
 		o.Character = char
@@ -5667,57 +5848,57 @@ return function(Lib)
 		local function onDescendant(inst)
 			if inst:IsA("BasePart") and (includeTools or not inst:FindFirstAncestorOfClass("Tool")) then
 				o.Dirty = true
-				o.ChamsDirty = true
 			end
 		end
 		o.CharConns[1] = char.DescendantAdded:Connect(onDescendant)
 		o.CharConns[2] = char.DescendantRemoving:Connect(onDescendant)
 	end
 	local function addPlayer(player)
+		trackChamsPlayer(player)
 		if player == LocalPlayer or ESP.Objects[player] or not ESP.Gui then return end
 		local holder = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = ESP.Gui })
 		local o = buildParts(holder)
 		o.Holder = holder
 		o.Parts = {}; o.CharConns = {}; o.Dirty = true
-		o.Highlight = C("Highlight", {
-			Enabled = false, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
-			OutlineTransparency = 0, Parent = ESP.Gui,
-		})
 		o.AddedConn = player.CharacterAdded:Connect(function(char) setCharacter(o, char) end)
 		o.RemovingConn = player.CharacterRemoving:Connect(function() setCharacter(o, nil) end)
 		setCharacter(o, player.Character)
 		ESP.Objects[player] = o
 	end
 	local function removePlayer(player)
+		untrackChamsPlayer(player)
 		local o = ESP.Objects[player]
 		if not o then return end
 		ESP.Objects[player] = nil
-		clearChams(o)
 		if o.AddedConn then o.AddedConn:Disconnect() end
 		if o.RemovingConn then o.RemovingConn:Disconnect() end
 		for _, c in ipairs(o.CharConns) do c:Disconnect() end
-		pcall(function() o.Holder:Destroy() end); pcall(function() o.Highlight:Destroy() end)
+		pcall(function() o.Holder:Destroy() end)
 	end
 
 	local wasActive = false
+	local lastStepClock = nil
 	local function step()
+		local now = os.clock()
+		local dt = lastStepClock and math.clamp(now - lastStepClock, 0, 0.25) or 0.016
+		lastStepClock = now
 		local s = ESP.Settings
 		if not s.Enabled then
 			if wasActive then
 				wasActive = false
-				for _, o in pairs(ESP.Objects) do hideParts(o); updateChams(o, s, false, os.clock()) end
-				if ESP.SelfObject then updateChams(ESP.SelfObject, s, false, os.clock(), false, nil, true) end
+				for _, o in pairs(ESP.Objects) do hideParts(o) end
+				if Chams.Viewport then Chams.Viewport.Visible = false end
 			end
 			return
 		end
 		wasActive = true
 		local cam = workspace.CurrentCamera
 		if not cam then
-			for _, o in pairs(ESP.Objects) do hideParts(o); updateChams(o, s, false, os.clock()) end
-			if ESP.SelfObject then updateChams(ESP.SelfObject, s, false, os.clock(), false, nil, true) end
+			for _, o in pairs(ESP.Objects) do hideParts(o) end
+			if Chams.Viewport then Chams.Viewport.Visible = false end
 			return
 		end
-		local clock = os.clock()
+		updateChamsFrame(s, dt, cam)
 		local view = cam.ViewportSize
 		local vw, vh = view.X, view.Y
 		local camPos = cam.CFrame.Position
@@ -5725,15 +5906,6 @@ return function(Lib)
 		local includeTools = s.IncludeTools ~= false
 		local maxDist = tonumber(s.MaxDistance) or 2000
 		local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
-		table.clear(bulkParts)
-		table.clear(bulkCFrames)
-		if ESP.SelfObject then
-			local selfObj = ESP.SelfObject
-			local selfChar = selfObj.Character
-			local selfShow = s.SelfChams == true and selfChar ~= nil and selfChar.Parent ~= nil
-			local selfPivot = selfShow and selfChar:GetPivot().Position or nil
-			updateChams(selfObj, s, selfShow, clock, true, selfPivot, true)
-		end
 		for player, o in pairs(ESP.Objects) do
 			local char = o.Character
 			local show = char ~= nil and char.Parent ~= nil
@@ -5746,19 +5918,14 @@ return function(Lib)
 				end
 				if not hum or hum.Health <= 0 then show = false end
 			end
-			local distance, pivotPos, onScreen = 0, nil, false
+			local distance, pivotPos = 0, nil
 			if show then
 				pivotPos = char:GetPivot().Position
 				distance = (pivotPos - camPos).Magnitude
 				if maxDist > 0 and distance > maxDist then
 					show = false
-				else
-					local sp = cam:WorldToViewportPoint(pivotPos)
-					onScreen = sp.Z > -5
 				end
 			end
-			updateChams(o, s, show, clock, onScreen, pivotPos)
-			local drawn = false
 			if show then
 				if o.Dirty then rebuildParts(o) end
 				local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
@@ -5799,7 +5966,6 @@ return function(Lib)
 					local y1 = min(ceil(maxY), vh + 4)
 					if x1 - x0 < 3 then x1 = x0 + 3 end
 					if y1 - y0 < 3 then y1 = y0 + 3 end
-					drawn = true
 					local w, h = x1 - x0, y1 - y0
 					layoutParts(o, s, x0, y0, w, h, player.DisplayName, hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1, distance, getTargetStatus(char, hum))
 					layoutWorldExtras(o, s, char, cam, 1, 1)
@@ -5827,9 +5993,6 @@ return function(Lib)
 				hideParts(o)
 			end
 		end
-		if #bulkParts > 0 then
-			pcall(workspace.BulkMoveTo, workspace, bulkParts, bulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
-		end
 	end
 
 	function ESP:Set(a, b)
@@ -5844,28 +6007,9 @@ return function(Lib)
 	function ESP:ApplyChamsPreset(name)
 		local preset = CHAMS_PRESETS[name]
 		if not preset then return self end
-		local patch = { ChamsPreset = name }
-		for k, v in pairs(preset) do patch[k] = v end
-		local pPreset = patch.ChamsParticlePreset and CHAMS_PARTICLE_PRESETS[patch.ChamsParticlePreset]
-		if pPreset then
-			patch.ChamsParticleTexture = pPreset.Texture
-			patch.ChamsParticleRate = pPreset.Rate
-			patch.ChamsParticleSize = pPreset.Size
-			patch.ChamsParticleSpeed = pPreset.Speed
-			patch.ChamsParticleLifetime = pPreset.Lifetime
-		end
-		return self:Set(patch)
-	end
-	function ESP:ApplyChamsParticlePreset(name)
-		local pPreset = CHAMS_PARTICLE_PRESETS[name]
-		if not pPreset then return self end
 		return self:Set({
-			ChamsParticlePreset = name,
-			ChamsParticleTexture = pPreset.Texture,
-			ChamsParticleRate = pPreset.Rate,
-			ChamsParticleSize = pPreset.Size,
-			ChamsParticleSpeed = pPreset.Speed,
-			ChamsParticleLifetime = pPreset.Lifetime,
+			ChamsPreset = name,
+			ChamsColor = preset.Tint,
 		})
 	end
 	function ESP:Get(key) if key then return self.Settings[key] end; return self.Settings end
@@ -5874,14 +6018,11 @@ return function(Lib)
 		if not self.Created then return end
 		self.Created = false; self.Settings.Enabled = false
 		for player in pairs(table.clone(self.Objects)) do removePlayer(player) end
-		if self.SelfObject then
-			clearChams(self.SelfObject)
-			for _, c in ipairs(self.SelfObject.CharConns) do c:Disconnect() end
-			if self.SelfObject.AddedConn then self.SelfObject.AddedConn:Disconnect() end
-			if self.SelfObject.RemovingConn then self.SelfObject.RemovingConn:Disconnect() end
-			pcall(function() self.SelfObject.Highlight:Destroy() end)
-			self.SelfObject = nil
-		end
+		for player in pairs(table.clone(Chams.Records)) do untrackChamsPlayer(player) end
+		for player in pairs(table.clone(Chams.PlayerConns)) do untrackChamsPlayer(player) end
+		if Chams.Gui then pcall(function() Chams.Gui:Destroy() end) end
+		Chams.Gui, Chams.Viewport, Chams.UIScale, Chams.World, Chams.Camera = nil, nil, nil, nil, nil
+		Chams.CachedMyRoot = nil
 		self.Maid:Clean(); self.Gui = nil; wasActive = false
 	end
 
@@ -5894,27 +6035,49 @@ return function(Lib)
 			ESP.Gui = C("ScreenGui", { Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 50, Parent = Lib.ScreenGui.Parent })
 			pcall(function() ESP.Gui.ScreenInsets = Enum.ScreenInsets.None end)
 			ESP.Maid:Give(ESP.Gui)
+
+			local chamsGui = C("ScreenGui", {
+				Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true,
+				ZIndexBehavior = Enum.ZIndexBehavior.Global, DisplayOrder = 2147483647,
+				Enabled = true, Parent = Lib.ScreenGui.Parent,
+			})
+			pcall(function()
+				chamsGui.ScreenInsets = Enum.ScreenInsets.None
+				chamsGui.ClipToDeviceSafeArea = false
+			end)
+			ESP.Maid:Give(chamsGui)
+			Chams.Gui = chamsGui
+
+			local resScale = math.clamp(tonumber(ESP.Settings.ChamsResolution) or 0.7, 0.35, 1)
+			Chams.LastResScale = resScale
+			local vp = C("ViewportFrame", {
+				Name = "ChamsOverlay", Size = UDim2.fromScale(resScale, resScale),
+				BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, ZIndex = 5,
+				Ambient = WHITE, LightColor = BLACK, Visible = false, Parent = chamsGui,
+			})
+			Chams.Viewport = vp
+			Chams.UIScale = C("UIScale", { Scale = 1 / resScale, Parent = vp })
+			Chams.World = C("WorldModel", { Parent = vp })
+			Chams.Camera = C("Camera", { FieldOfViewMode = Enum.FieldOfViewMode.Vertical, Parent = vp })
+			vp.CurrentCamera = Chams.Camera
+
+			if LocalPlayer then
+				hookLocalRoot(LocalPlayer.Character)
+				ESP.Maid:Give(LocalPlayer.CharacterAdded:Connect(hookLocalRoot))
+				ESP.Maid:Give(LocalPlayer.CharacterRemoving:Connect(function() Chams.CachedMyRoot = nil end))
+			end
+
 			ESP.Maid:Give(Players.PlayerAdded:Connect(addPlayer))
 			ESP.Maid:Give(Players.PlayerRemoving:Connect(removePlayer))
-			if LocalPlayer then
-				local selfObj = { Parts = {}, CharConns = {}, Dirty = true }
-				selfObj.Highlight = C("Highlight", {
-					Enabled = false, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
-					OutlineTransparency = 0, Parent = ESP.Gui,
-				})
-				selfObj.AddedConn = LocalPlayer.CharacterAdded:Connect(function(char) setCharacter(selfObj, char, true) end)
-				selfObj.RemovingConn = LocalPlayer.CharacterRemoving:Connect(function() setCharacter(selfObj, nil, true) end)
-				setCharacter(selfObj, LocalPlayer.Character, true)
-				ESP.SelfObject = selfObj
-			end
 			local bindName = "LatteESP_" .. U.RandomName()
-			local bound = pcall(function() RunService:BindToRenderStep(bindName, Enum.RenderPriority.Camera.Value + 1, step) end)
+			local bound = pcall(function() RunService:BindToRenderStep(bindName, Enum.RenderPriority.Last.Value, step) end)
 			if bound then
 				ESP.Maid:Give(function() pcall(function() RunService:UnbindFromRenderStep(bindName) end) end)
 			else
 				ESP.Maid:Give(RunService.RenderStepped:Connect(step))
 			end
 			for _, player in ipairs(Players:GetPlayers()) do addPlayer(player) end
+			loadChamsPresetTexture(ESP.Settings.ChamsPreset or "Violet Plasma")
 		end
 		if type(settings) == "table" then ESP:Set(settings) end
 		return ESP
@@ -5925,15 +6088,10 @@ return function(Lib)
 		if not ESP.Created then Lib:CreateESP() end
 		return ESP:Set(a, b)
 	end
-	--- Applies a curated chams preset by name (e.g. "Neon Pulse", "ForceField", "Crystal", "Cyber", "Minimal").
+	--- Applies a curated chams preset by name (e.g. "Violet Plasma", "Gold", "Ice", "Toxic").
 	function Lib:SetChamsPreset(name)
 		if not ESP.Created then Lib:CreateESP() end
 		return ESP:ApplyChamsPreset(name)
-	end
-	--- Applies a particle preset for chams (e.g. "Sparkles", "Embers", "Snow", "Smoke", "Orb").
-	function Lib:SetChamsParticlePreset(name)
-		if not ESP.Created then Lib:CreateESP() end
-		return ESP:ApplyChamsParticlePreset(name)
 	end
 	Lib.Maid:Give(function() ESP:Destroy(); ESP.Changed:Destroy() end)
 
@@ -5951,10 +6109,6 @@ return function(Lib)
 	--- Adds a live ESP preview card to a section: a slowly turning copy of your character with the
 	--- current ESP settings drawn on it. Drag its title bar to pull it out of the menu as a floating
 	--- window; drop it back on its slot (or press "dock") to return it.
-	--- Popped out, the preview is drawn by the game itself: a small copy of the character is placed in
-	--- the world behind a see-through stage and gets the real Highlight, chams copies and particles, so
-	--- it looks exactly like players in game. Docked in the menu it falls back to a ViewportFrame
-	--- imitation (pixel outline + fill layer). Pass `World = false` to always use the imitation.
 	function Lib:CreateESPPreview(section, opts)
 		opts = opts or {}
 		local height = opts.Height or 260
@@ -6004,216 +6158,58 @@ return function(Lib)
 		local viewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Ambient = Color3.fromRGB(190, 190, 190), LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = stage })
 		local camera = C("Camera", { Parent = viewport }); viewport.CurrentCamera = camera
 		local world = C("WorldModel", { Parent = viewport })
-		-- Highlight outline imitation: the white silhouette drawn 8 times, shifted by a few pixels, so the
-		-- line has the same width everywhere (like the real screen-space Highlight outline).
-		local outlineHolder = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Visible = false, Parent = stage })
-		local outlineLayers = {}
-		for i, off in ipairs({ { 0, -2 }, { 0, 2 }, { -2, 0 }, { 2, 0 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
-			local vp = C("ViewportFrame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(off[1], off[2]), Size = UDim2.fromScale(1, 1), Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Parent = outlineHolder })
-			vp.CurrentCamera = camera
-			outlineLayers[i] = { Viewport = vp, World = C("WorldModel", { Parent = vp }) }
-		end
-		local chamsViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
+		local chamsViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Ambient = WHITE, LightColor = BLACK, Visible = false, Parent = stage })
 		chamsViewport.CurrentCamera = camera
 		local chamsWorld = C("WorldModel", { Parent = chamsViewport })
-		-- Highlight fill imitation: the flat silhouette tinted with the fill colour, on top of everything.
-		local fillViewport = C("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Ambient = WHITE, LightColor = WHITE, LightDirection = Vector3.new(-1, -1, -1), Visible = false, Parent = stage })
-		fillViewport.CurrentCamera = camera
-		local fillWorld = C("WorldModel", { Parent = fillViewport })
-		-- Card background as four strips around the stage; shown in world mode, when the card itself is see-through.
-		local strips = {}
-		for i, spec in ipairs({
-			{ UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, HEAD + 1 + PADDING) },
-			{ UDim2.new(0, 0, 1, -(PADDING + FOOT)), UDim2.new(1, 0, 0, PADDING + FOOT) },
-			{ UDim2.new(0, 0, 0, HEAD + 1 + PADDING), UDim2.new(0, PADDING, 1, -(HEAD + 1 + PADDING * 2 + FOOT)) },
-			{ UDim2.new(1, -PADDING, 0, HEAD + 1 + PADDING), UDim2.new(0, PADDING, 1, -(HEAD + 1 + PADDING * 2 + FOOT)) },
-		}) do
-			strips[i] = C("Frame", { BorderSizePixel = 0, Position = spec[1], Size = spec[2], ZIndex = 0, Visible = false, Parent = card })
-			Lib:Themed(strips[i], { BackgroundColor3 = "Background" })
-		end
 		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = stage })
 		local parts = buildParts(overlay, true)
 		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = overlay }, "DimText")
 
-		local model, chamsModel, outlineModel, center, front, distance, modelSize
-		local modelParts, chamsParts, silhouettes = {}, {}, {}
-		-- world mode state (see header comment)
-		local worldActive, worldFailed, worldNoScale = false, false, false
-		local wFolder, wClone, wObj, wBackdrop, wOffset
-		local wScale, wHeight, wParts = 1, 5, {}
-		local lastLightSync = -10
-		local savedAlpha
+		local model, chamsModel, center, front, distance, modelSize
+		local modelParts, chamsParts, chamsTextures = {}, {}, {}
 		local angle, rotating, clock, zoom = 0, false, 0, 1
-		local lastFooterVersion = -1
+		local lastFooterVersion, lastPreviewPreset = -1, nil
 
-		local function updateChamsPreview(s, forceColor)
-			local chamsOn = s.Chams == true and chamsModel ~= nil and not worldActive
-			local meshOn = s.ChamsMesh ~= false
-			local outlineAlpha = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.2, 0, 1)
-			chamsViewport.Visible = chamsOn and meshOn
-			outlineHolder.Visible = chamsOn and outlineModel ~= nil and outlineAlpha < 1
-			fillViewport.Visible = chamsOn and outlineModel ~= nil
+		local function updateChamsPreview(s, forceSync)
+			local chamsOn = s.Chams == true and chamsModel ~= nil
+			chamsViewport.Visible = chamsOn
 			if not chamsOn then return end
-			local animated = isChamsAnimated(s)
-			if not forceColor and not animated then return end
-			-- same values the real Highlight gets in updateChams
-			local fillColor, fillAlpha = chamsStyle(s, clock, 0.5)
-			fillViewport.ImageColor3 = fillColor
-			fillViewport.ImageTransparency = meshOn and math.clamp(fillAlpha + 0.3, 0.55, 0.92) or fillAlpha
-			if outlineHolder.Visible then
-				local outlineColor = s.ChamsOutlineColor or fillColor
-				for _, layer in ipairs(outlineLayers) do
-					layer.Viewport.ImageColor3 = outlineColor
-					layer.Viewport.ImageTransparency = outlineAlpha
+			local presetName = s.ChamsPreset or "Violet Plasma"
+			local preset = CHAMS_PRESETS[presetName]
+			local texId = (preset and chamsAssetCache[preset.Url]) or Chams.ActiveTexture or ""
+			if forceSync or presetName ~= lastPreviewPreset then
+				lastPreviewPreset = presetName
+				if texId == "" and preset then
+					task.spawn(function()
+						local resolved = resolveChamsTexture(presetName)
+						if not self.Destroyed and resolved ~= "" then
+							for _, tex in ipairs(chamsTextures) do tex.Texture = resolved end
+						end
+					end)
 				end
 			end
+			local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
+			local texTrans = math.clamp(tonumber(s.ChamsTextureTransparency) or 0.12, 0, 1)
+			local bodyTrans = math.clamp(tonumber(s.ChamsTransparency) or 0.18, 0, 1)
+			local pulseSpeed = tonumber(s.ChamsPulseSpeed) or 1.35
+			local pulseAmt = tonumber(s.ChamsPulseAmount) or 0.055
+			local pulse = math.sin(clock * pulseSpeed * math.pi * 2) * pulseAmt
 			chamsViewport.ImageColor3 = WHITE
-			chamsViewport.ImageTransparency = 0
-			if meshOn then
-				for _, entry in ipairs(chamsParts) do
-					entry.Part.Color, entry.Part.Transparency = chamsStyle(s, clock, entry.Height)
+			chamsViewport.ImageTransparency = math.clamp(bodyTrans + pulse, 0, 1)
+			local scrollSpeed = tonumber(s.ChamsScrollSpeed) or 0.65
+			local scroll = (clock * scrollSpeed) % studs
+			if forceSync then
+				for _, part in ipairs(chamsParts) do part.Color = s.ChamsColor end
+				for _, tex in ipairs(chamsTextures) do
+					if texId ~= "" then tex.Texture = texId end
+					tex.StudsPerTileU = studs
+					tex.StudsPerTileV = studs
+					tex.Transparency = texTrans
 				end
 			end
-		end
-
-		-- Light the imitation like the place it is used in.
-		local function syncLighting()
-			pcall(function()
-				local lighting = game:GetService("Lighting")
-				local a, b = lighting.Ambient, lighting.OutdoorAmbient
-				viewport.Ambient = Color3.new(math.max(a.R, b.R, 0.25), math.max(a.G, b.G, 0.25), math.max(a.B, b.B, 0.25))
-				local sun = lighting:GetSunDirection()
-				if sun.Y < 0 then sun = lighting:GetMoonDirection() end
-				viewport.LightDirection = -sun
-			end)
-		end
-
-		---------------------------------------------------------------- world mode
-		local function stageRect()
-			local pos, size = stage.AbsolutePosition, stage.AbsoluteSize
-			local layer = stage:FindFirstAncestorWhichIsA("LayerCollector")
-			if layer and layer:IsA("ScreenGui") and not layer.IgnoreGuiInset then
-				local ok, inset = pcall(function() return game:GetService("GuiService"):GetGuiInset() end)
-				if ok and typeof(inset) == "Vector2" then pos += inset end
-			end
-			return pos, size
-		end
-		local function applyMode()
-			if worldActive then
-				if not savedAlpha then savedAlpha = { card.BackgroundTransparency, stage.BackgroundTransparency } end
-				card.BackgroundTransparency, stage.BackgroundTransparency = 1, 1
-			elseif savedAlpha then
-				card.BackgroundTransparency, stage.BackgroundTransparency = savedAlpha[1], savedAlpha[2]
-				savedAlpha = nil
-			end
-			for _, strip in ipairs(strips) do strip.Visible = worldActive end
-			viewport.Visible = not worldActive
-			lastFooterVersion = -1
-		end
-		local function stopWorld()
-			if wObj then
-				pcall(clearChams, wObj)
-				pcall(function() wObj.Highlight:Destroy() end)
-			end
-			if wFolder then pcall(function() wFolder:Destroy() end) end
-			wFolder, wClone, wObj, wBackdrop, wOffset = nil, nil, nil, nil, nil
-			wScale = 1
-			table.clear(wParts)
-			if worldActive then worldActive = false; applyMode() end
-		end
-		local function startWorld()
-			if not model or not model:IsA("Model") then return false end
-			local ok = pcall(function()
-				wFolder = C("Folder", { Name = U.RandomName(), Parent = workspace })
-				local clone = model:Clone()
-				for _, d in ipairs(clone:GetDescendants()) do
-					if d:IsA("BasePart") then
-						d.Anchored = true; d.CanCollide = false; d.CanTouch = false; d.CanQuery = false
-						d.CastShadow = false; d.Massless = true
-					end
-				end
-				local hum = clone:FindFirstChildOfClass("Humanoid")
-				if hum then
-					-- keep the humanoid (clothing needs it) but stop it from doing anything
-					pcall(function() hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end)
-					pcall(function() hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff end)
-					pcall(function() hum.EvaluateStateMachine = false end)
-					pcall(function() hum.BreakJointsOnDeath = false; hum.RequiresNeck = false end)
-				end
-				local boxCF, boxSize = clone:GetBoundingBox()
-				wHeight = math.max(boxSize.Y, 0.5)
-				wOffset = clone:GetPivot():PointToObjectSpace(boxCF.Position)
-				clone.Parent = wFolder
-				for _, part in ipairs(clone:GetChildren()) do
-					if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
-						wParts[#wParts + 1] = part
-					end
-				end
-				-- dark plate behind the copy, so the stage keeps its background instead of showing the map
-				wBackdrop = C("Part", {
-					Name = "Backdrop", Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false,
-					CastShadow = false, Material = Enum.Material.Neon, Color = Lib.Theme.Background,
-					Size = Vector3.new(1, 1, 0.02), Parent = wFolder,
-				})
-				wObj = { Character = clone, Scale = 1, ChamsVersion = -1 }
-				wObj.Highlight = C("Highlight", {
-					Enabled = false, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
-					OutlineTransparency = 0, Parent = wFolder,
-				})
-				wScale = 1
-				wClone = clone
-			end)
-			if not ok or not wClone then stopWorld(); return false end
-			worldActive = true
-			applyMode()
-			return true
-		end
-		local WORLD_DEPTH = 2.5 -- studs in front of the camera the copy aims for
-		local function worldStep(s)
-			local cam = workspace.CurrentCamera
-			local pos, size = stageRect()
-			if not cam or size.X < 8 or size.Y < 8 then return end
-			local camCF = cam.CFrame
-			local origin, look = camCF.Position, camCF.LookVector
-			local cx, cy = pos.X + size.X / 2, pos.Y + size.Y / 2
-			local function atDepth(x, y, depth)
-				local dir = cam:ViewportPointToRay(x, y).Direction
-				return origin + dir * (depth / math.max(dir:Dot(look), 0.001))
-			end
-			-- studs per pixel at one stud of depth (follows FOV and resolution changes)
-			local k = (atDepth(cx, cy + 100, 1) - atDepth(cx, cy, 1)).Magnitude / 100
-			if k <= 0 then return end
-			local targetPx = size.Y * 0.68 / zoom
-			if not worldNoScale then
-				local ideal = targetPx * k * WORLD_DEPTH / wHeight
-				if math.abs(ideal / wScale - 1) > 0.25 then
-					if pcall(function() wClone:ScaleTo(ideal) end) then
-						wScale = ideal
-						wObj.Scale = ideal
-						wObj.ChamsDirty = true
-					else
-						worldNoScale = true
-					end
-				end
-			end
-			local depth = wHeight * wScale / (targetPx * k)
-			local rotation = camCF.Rotation
-			wClone:PivotTo(CFrame.new(atDepth(cx, cy, depth)) * rotation * CFrame.Angles(0, math.pi - angle, 0) * CFrame.new(-wOffset * wScale))
-			local backDepth = depth + wHeight * wScale * 0.9
-			wBackdrop.Size = Vector3.new((size.X + 2) * k * backDepth, (size.Y + 2) * k * backDepth, 0.02)
-			wBackdrop.CFrame = CFrame.new(atDepth(cx, cy, backDepth)) * rotation
-			wBackdrop.Color = Lib.Theme.Background
-			-- the exact code that draws chams on players; its part moves are flushed here
-			local first = #bulkParts + 1
-			updateChams(wObj, s, true, clock, true, wClone:GetPivot().Position, false)
-			local last = #bulkParts
-			if last >= first then
-				local moveParts, moveCFrames = table.create(last - first + 1), table.create(last - first + 1)
-				for i = last, first, -1 do
-					moveParts[#moveParts + 1] = bulkParts[i]; moveCFrames[#moveCFrames + 1] = bulkCFrames[i]
-					bulkParts[i] = nil; bulkCFrames[i] = nil
-				end
-				pcall(workspace.BulkMoveTo, workspace, moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+			for _, tex in ipairs(chamsTextures) do
+				tex.OffsetStudsU = scroll
+				tex.OffsetStudsV = -scroll
 			end
 		end
 
@@ -6227,31 +6223,21 @@ return function(Lib)
 			else
 				updateChamsPreview(s, false)
 			end
-			floor.Visible = model ~= nil and not worldActive
+			floor.Visible = model ~= nil
 			empty.Visible = model == nil
 			if not model or not modelSize then hideParts(parts); return end
 			local area = overlay.AbsoluteSize
 			local vs = camera.ViewportSize
 			local sx, sy = (vs.X <= 1 and area.X or area.X / vs.X), (vs.Y <= 1 and area.Y or area.Y / vs.Y)
-			local projCam, projParts, target = camera, modelParts, model
-			if worldActive and wClone then
-				local real, origin = workspace.CurrentCamera, stageRect()
-				if not real then hideParts(parts); return end
-				projCam = { WorldToViewportPoint = function(_, point)
-					local p = real:WorldToViewportPoint(point)
-					return Vector3.new(p.X - origin.X, p.Y - origin.Y, p.Z)
-				end }
-				projParts, target, sx, sy = wParts, wClone, 1, 1
-			end
 			local minX, minY = math.huge, math.huge
 			local maxX, maxY = -math.huge, -math.huge
 			local anyInFront = false
-			for _, part in ipairs(projParts) do
+			for _, part in ipairs(modelParts) do
 				local cf, half = part.CFrame, part.Size * 0.5
 				for ix = -1, 1, 2 do
 					for iy = -1, 1, 2 do
 						for iz = -1, 1, 2 do
-							local p = projCam:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
+							local p = camera:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X * ix, half.Y * iy, half.Z * iz)))
 							if p.Z > 0 then
 								anyInFront = true
 								local px, py = p.X * sx, p.Y * sy
@@ -6269,14 +6255,10 @@ return function(Lib)
 			local w, h = math.floor(maxX - minX), math.floor(maxY - minY)
 			local cx = (minX + maxX) / 2
 			local health = 0.65 + 0.35 * math.sin(clock * 0.8)
-			local weaponStr = getTargetStatus(target, target:FindFirstChildOfClass("Humanoid"))
+			local weaponStr = getTargetStatus(model, model:FindFirstChildOfClass("Humanoid"))
 			if weaponStr == "" then weaponStr = "Equipped" end
 			layoutParts(parts, s, x, y, w, h, LocalPlayer and LocalPlayer.DisplayName or "Player", health, 25, weaponStr)
-			layoutWorldExtras(parts, s, target, projCam, sx, sy)
-			if worldActive then
-				-- real particles are emitted in the world, the 2D stand-ins are not needed
-				for _, particle in ipairs(parts.PreviewParticles) do particle.Visible = false end
-			end
+			layoutWorldExtras(parts, s, model, camera, sx, sy)
 			layoutTracer(parts, s, area.X / 2, area.Y, cx, y + h)
 		end
 
@@ -6285,12 +6267,7 @@ return function(Lib)
 			if self.Destroyed then return self end
 			if model then model:Destroy(); model = nil end
 			if chamsModel then chamsModel:Destroy(); chamsModel = nil end
-			if outlineModel then outlineModel:Destroy(); outlineModel = nil end
-			for _, sil in ipairs(silhouettes) do sil:Destroy() end
-			table.clear(modelParts); table.clear(chamsParts); table.clear(silhouettes)
-			stopWorld()
-			worldFailed, worldNoScale = false, false
-			syncLighting()
+			table.clear(modelParts); table.clear(chamsParts); table.clear(chamsTextures)
 			local source = opts.Model or (LocalPlayer and LocalPlayer.Character)
 			local s = ESP.Settings
 			pcall(function()
@@ -6320,20 +6297,33 @@ return function(Lib)
 				end
 
 				local chamsClone = clone:Clone()
-				local maxY = math.max(size.Y, 1)
-				local meshOn = s.ChamsMesh ~= false
-				local mat = meshOn and chamsMaterial(s) or Enum.Material.Neon
-				local matVar = meshOn and tostring(s.ChamsMaterialVariant or "") or ""
-				local refl = meshOn and math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1) or 0
+				local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
+				local texTrans = math.clamp(tonumber(s.ChamsTextureTransparency) or 0.12, 0, 1)
+				local texId = Chams.ActiveTexture or ""
 				for _, d in ipairs(chamsClone:GetDescendants()) do
 					if d:IsA("BasePart") then
 						if d.Name == "HumanoidRootPart" or d.Transparency >= 1 then
 							d:Destroy()
 						else
-							d.Color = s.ChamsColor; d.Material = mat
-							d.MaterialVariant = matVar; d.Reflectance = refl
+							d.Color = s.ChamsColor
+							d.Material = Enum.Material.SmoothPlastic
+							d.Reflectance = 0
+							d.Transparency = 0
 							if d:IsA("MeshPart") then d.TextureID = "" end
-							chamsParts[#chamsParts + 1] = { Part = d, Height = math.clamp(0.5 - (d.Position.Y - center.Y) / maxY, 0, 1) }
+							chamsParts[#chamsParts + 1] = d
+							if not HAND_FOOT_PARTS[d.Name] then
+								for _, face in ipairs(FIVE_FACES) do
+									local tex = Instance.new("Texture")
+									tex.Name = "Energy"
+									tex.Face = face
+									tex.Texture = texId
+									tex.StudsPerTileU = studs
+									tex.StudsPerTileV = studs
+									tex.Transparency = texTrans
+									tex.Parent = d
+									chamsTextures[#chamsTextures + 1] = tex
+								end
+							end
 						end
 					elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("CharacterMesh") then
 						d:Destroy()
@@ -6343,22 +6333,6 @@ return function(Lib)
 				end
 				chamsClone.Parent = chamsWorld
 				chamsModel = chamsClone
-
-				-- flat white silhouette: tinted per layer for the outline ring and the fill
-				local outClone = chamsClone:Clone()
-				for _, d in ipairs(outClone:GetDescendants()) do
-					if d:IsA("BasePart") then
-						d.Color = WHITE; d.Material = Enum.Material.Neon; d.Transparency = 0; d.Reflectance = 0
-						d.MaterialVariant = ""
-					end
-				end
-				for _, layer in ipairs(outlineLayers) do
-					local sil = outClone:Clone()
-					sil.Parent = layer.World
-					silhouettes[#silhouettes + 1] = sil
-				end
-				outClone.Parent = fillWorld
-				outlineModel = outClone
 			end)
 			lastFooterVersion = -1
 			draw()
@@ -6465,48 +6439,16 @@ return function(Lib)
 				if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then pinchStart = nil end
 			end))
 		end
-		local function frame(dt)
+		self.Maid:Give(RunService.RenderStepped:Connect(function(dt)
 			if self.Destroyed or not model or not center then return end
-			-- popped out and on screen: let the game draw the preview
-			local wantWorld = self.Detached and opts.World ~= false and isShown(stage) and workspace.CurrentCamera ~= nil
-			if wantWorld and not worldActive and not worldFailed then
-				if not startWorld() then worldFailed = true end
-			elseif not wantWorld and worldActive then
-				stopWorld()
-			end
 			if not self.Detached and not isShown(dock) then return end
-			dt = tonumber(dt) or 0
 			clock += dt
 			if not rotating and opts.Spin ~= false then angle += dt * 0.45 end
-			if worldActive then
-				if not pcall(worldStep, ESP.Settings) then worldFailed = true; stopWorld() end
-			end
-			if not worldActive then
-				if clock - lastLightSync > 2 then lastLightSync = clock; syncLighting() end
-				local direction = CFrame.Angles(0, angle, 0):VectorToWorldSpace(front)
-				camera.CFrame = CFrame.lookAt(center + direction * (distance * zoom) + Vector3.new(0, modelSize.Y * 0.06, 0), center)
-			end
+			local direction = CFrame.Angles(0, angle, 0):VectorToWorldSpace(front)
+			camera.CFrame = CFrame.lookAt(center + direction * (distance * zoom) + Vector3.new(0, modelSize.Y * 0.06, 0), center)
 			draw()
-		end
-		-- after the camera has moved this frame, so the world copy never lags behind it
-		local stepName = "LattePreview_" .. U.RandomName()
-		if pcall(function() RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 2, frame) end) then
-			self.Maid:Give(function() pcall(function() RunService:UnbindFromRenderStep(stepName) end) end)
-		else
-			self.Maid:Give(RunService.RenderStepped:Connect(frame))
-		end
-		self.Maid:Give(stopWorld)
-		self.Maid:Give(ESP.Changed:Connect(function(s)
-			local meshOn = s.ChamsMesh ~= false
-			local mat = meshOn and chamsMaterial(s) or Enum.Material.Neon
-			local matVar = meshOn and tostring(s.ChamsMaterialVariant or "") or ""
-			local refl = meshOn and math.clamp(tonumber(s.ChamsReflectance) or 0.15, 0, 1) or 0
-			for _, entry in ipairs(chamsParts) do
-				local part = entry.Part
-				part.Material = mat
-				part.MaterialVariant = matVar
-				part.Reflectance = refl
-			end
+		end))
+		self.Maid:Give(ESP.Changed:Connect(function()
 			draw()
 		end))
 		if LocalPlayer and not opts.Model then
@@ -7395,6 +7337,8 @@ function Lib:Unload()
  for _, collection in ipairs({ self.Flags, self.Options, self.Toggles, self.Keybinds, self.Logs }) do table.clear(collection) end
  UIS.MouseBehavior, UIS.MouseIconEnabled = originalBehavior, originalIcon
 end
+-- Download and preload all Chams and UI assets before returning so everything runs smoothly.
+pcall(function() Lib:PreloadAssets() end)
 return Lib
 
 end)()

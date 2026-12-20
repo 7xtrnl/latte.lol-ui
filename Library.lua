@@ -3626,6 +3626,94 @@ return function(Lib)
   if self.Options.Format then local ok, output = pcall(self.Options.Format, value, ratio); if ok then text = tostring(output) end end
   self.Display.Text = text; self:_commit(value, silent)
  end
+
+ -- SwatchGrid: compact thumbnail grid for textures / presets (e.g. Chams presets)
+ local SwatchGrid = E.Extend("SwatchGrid")
+ --- Section:AddSwatchGrid(flag, { Text, Items = { { Name, Color, Url?, Asset? } }, Columns = 4, CellHeight = 28, Default, Tooltip, Callback })
+ function Container:AddSwatchGrid(a, b)
+  local flag, opts = Container.Args(a, b)
+  local items = opts.Items or {}
+  local cols = math.max(1, math.floor(tonumber(opts.Columns) or 4))
+  local cellH = math.max(20, math.floor(tonumber(opts.CellHeight) or 28))
+  local gap = 4
+  local rows = math.max(1, math.ceil(#items / cols))
+  local gridH = rows * cellH + (rows - 1) * gap
+  local labelH = opts.Text and 18 or 0
+  opts = table.clone(opts)
+  opts.Height = labelH + gridH
+  local self = E.new(SwatchGrid, self, flag, opts)
+  if opts.Text then self:_makeLabel({ Size = UDim2.new(1, 0, 0, 14) }) end
+  local gridFrame = C("Frame", {
+   BackgroundTransparency = 1, Position = UDim2.fromOffset(0, labelH),
+   Size = UDim2.new(1, 0, 0, gridH), Parent = self.Root,
+  })
+  local layout = C("UIGridLayout", {
+   CellSize = UDim2.new(1 / cols, -math.ceil(gap * (cols - 1) / cols), 0, cellH),
+   CellPadding = UDim2.fromOffset(gap, gap),
+   SortOrder = Enum.SortOrder.LayoutOrder, Parent = gridFrame,
+  })
+  self.Grid = layout
+  self.Buttons = {}
+  self.Items = items
+  for i, item in ipairs(items) do
+   local name = tostring(item.Name or i)
+   local btn = C("TextButton", {
+    Text = "", ClipsDescendants = true, LayoutOrder = i,
+    BackgroundColor3 = item.Color or Color3.fromRGB(60, 60, 75), Parent = gridFrame,
+   })
+   U.Corner(btn, 4)
+   local stroke = U.Stroke(btn, "Outline")
+   local img = C("ImageLabel", {
+    BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+    Image = item.Asset or "", ImageColor3 = item.Color or Color3.new(1, 1, 1),
+    ImageTransparency = 0.15, ScaleType = Enum.ScaleType.Crop, Parent = btn,
+   })
+   local shade = C("Frame", {
+    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.48,
+    AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1),
+    Size = UDim2.new(1, 0, 0, 13), ZIndex = 2, Parent = btn,
+   })
+   local lbl = U.Text({
+    Text = name:gsub(" .*$", ""), Size = UDim2.new(1, -4, 0, 13),
+    AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0),
+    TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
+    ZIndex = 3, Parent = btn,
+   }, "Text")
+   lbl.TextSize = math.max(9, (Lib.Theme.TextSize or 12) - 2)
+   if not item.Asset and type(item.Url) == "string" and item.Url:match("^https?://") then
+    task.spawn(function()
+     local asset = Lib:WebImage(item.Url)
+     if asset and asset ~= "" and img.Parent then img.Image = asset end
+    end)
+   end
+   btn.Activated:Connect(function()
+    if self.Disabled then return end
+    self:_set(name, false)
+   end)
+   btn.MouseEnter:Connect(function()
+    if self.Value ~= name then Lib:Themed(stroke, { Color = "Accent" }); stroke.Transparency = 0.45 end
+    if Lib.Tooltip then Lib.Tooltip.Show(name) end
+   end)
+   btn.MouseLeave:Connect(function()
+    if self.Value ~= name then Lib:Themed(stroke, { Color = "Outline" }); stroke.Transparency = 0 end
+    if Lib.Tooltip then Lib.Tooltip.Hide() end
+   end)
+   self.Buttons[name] = { Button = btn, Stroke = stroke, Image = img, Label = lbl, Shade = shade }
+  end
+  self:_set(opts.Default or (items[1] and tostring(items[1].Name)) or "", true)
+  return self
+ end
+ function SwatchGrid:_set(value, silent)
+  value = tostring(value or "")
+  for name, rec in pairs(self.Buttons or {}) do
+   local active = (name == value)
+   Lib:Themed(rec.Stroke, { Color = active and "Accent" or "Outline" })
+   rec.Stroke.Thickness = active and 1.5 or 1
+   rec.Stroke.Transparency = 0
+  end
+  if self.Value == value then return end
+  self:_commit(value, silent)
+ end
  return Progress
 end
 
@@ -3658,6 +3746,7 @@ return function(Lib)
   self.Maid:Give(root)
   self.Visible, self.Disabled, self.Collapsed = true, false, false
   if opts.Collapsible ~= false then
+	   self.Chevron = U.Text({ Text = "▾", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10 - I, 0, 1), Size = UDim2.fromOffset(14, 25), TextXAlignment = Enum.TextXAlignment.Right, Parent = root }, "DimText")
 	   local hit = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 27), Parent = root })
    hit.Activated:Connect(function() if not self.Disabled then self:SetCollapsed(not self.Collapsed) end end)
   end
@@ -3670,6 +3759,7 @@ return function(Lib)
   self.Holder.Visible = not self.Collapsed
   self.Root.AutomaticSize = self.Collapsed and Enum.AutomaticSize.None or Enum.AutomaticSize.Y
 	  self.Root.Size = UDim2.new(1, 0, 0, self.Collapsed and 27 or 0)
+  if self.Chevron then self.Chevron.Text = self.Collapsed and "▸" or "▾" end
   return self
  end
  function Section:SetVisible(v) self.Visible = v == true; self.Root.Visible = self.Visible and not self._depHidden; return self end
@@ -4962,7 +5052,7 @@ return function(Lib)
 			Glow = true, GlowRadius = 18, GlowIntensity = 0.95, GlowImage = nil,
 			Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
 			ChamsPreset = "Violet Plasma",
-			ChamsMode = "Fast",
+			ChamsMode = "Textured",
 			ChamsColor = Color3.fromRGB(139, 103, 255),
 			ChamsOutlineTransparency = 0.15,
 			ChamsAlwaysOnTop = true,
@@ -4979,11 +5069,17 @@ return function(Lib)
 			ChamsFrustumCull = true,
 			ChamsMaxCharacters = 6,
 			ChamsMaxParts = 20,
-			ChamsMaxDistance = 150,
+			ChamsMaxDistance = 300,
 			ChamsFarStagger = 65,
 			ChamsLimbSideFacesOnly = true,
 			ChamsTextureHandsAndFeet = false,
 			ChamsSkipHandsAndFeet = true,
+			Layout = {
+				Name = "Top",
+				Distance = "Bottom",
+				HealthBar = "Left",
+				Weapon = "Right",
+			},
 			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
 			TextColor = Color3.fromRGB(255, 255, 255),
 		},
@@ -5245,6 +5341,13 @@ return function(Lib)
 			for _, part in ipairs(o.ArrowParts) do part.BackgroundColor3 = first end
 		end
 	end
+	local DEFAULT_ESP_LAYOUT = { Name = "Top", Distance = "Bottom", HealthBar = "Left", Weapon = "Right" }
+	local function getEspSlot(s, key)
+		local layout = s.Layout
+		local slot = (type(layout) == "table" and layout[key]) or DEFAULT_ESP_LAYOUT[key]
+		if slot == "Top" or slot == "Bottom" or slot == "Left" or slot == "Right" then return slot end
+		return DEFAULT_ESP_LAYOUT[key]
+	end
 	--- Lays the pieces out around a screen rectangle (x, y = top-left corner in pixels).
 	local function layoutParts(o, s, x, y, w, h, name, health, distance, weaponText)
 		applyStyle(o, s)
@@ -5281,31 +5384,77 @@ return function(Lib)
 		else
 			for i = 1, 8 do o.CornerLines[i].Visible = false end
 		end
+
+		local hpSlot = getEspSlot(s, "HealthBar")
+		local nameSlot = getEspSlot(s, "Name")
+		local distSlot = getEspSlot(s, "Distance")
+		local wepSlot = getEspSlot(s, "Weapon")
+
 		o.HealthBack.Visible = s.HealthBar
+		local topOff, botOff, leftOff, rightOff = 4, 4, 5, 5
 		if s.HealthBar then
 			health = math.clamp(health or 1, 0, 1)
-			o.HealthBack.Position = UDim2.fromOffset(x - 9, y); o.HealthBack.Size = UDim2.fromOffset(4, h)
-			o.HealthClip.Size = UDim2.new(1, -2, 0, math.floor((h - 2) * health + 0.5))
-			o.HealthFill.Size = UDim2.new(1, 0, 0, h - 2)
+			local grad = o.HealthFill:FindFirstChildOfClass("UIGradient")
+			if hpSlot == "Top" or hpSlot == "Bottom" then
+				local hy = hpSlot == "Top" and (y - 9) or (y + h + 5)
+				o.HealthBack.Position = UDim2.fromOffset(x, hy)
+				o.HealthBack.Size = UDim2.fromOffset(w, 4)
+				o.HealthClip.AnchorPoint = Vector2.new(0, 0)
+				o.HealthClip.Position = UDim2.fromOffset(1, 1)
+				o.HealthClip.Size = UDim2.new(0, math.floor((w - 2) * health + 0.5), 1, -2)
+				o.HealthFill.AnchorPoint = Vector2.new(0, 0)
+				o.HealthFill.Position = UDim2.fromScale(0, 0)
+				o.HealthFill.Size = UDim2.new(0, w - 2, 1, 0)
+				if grad then grad.Rotation = 180 end
+				if hpSlot == "Top" then topOff = 13 else botOff = 13 end
+			else
+				local hx = hpSlot == "Left" and (x - 9) or (x + w + 5)
+				o.HealthBack.Position = UDim2.fromOffset(hx, y)
+				o.HealthBack.Size = UDim2.fromOffset(4, h)
+				o.HealthClip.AnchorPoint = Vector2.new(0, 1)
+				o.HealthClip.Position = UDim2.new(0, 1, 1, -1)
+				o.HealthClip.Size = UDim2.new(1, -2, 0, math.floor((h - 2) * health + 0.5))
+				o.HealthFill.AnchorPoint = Vector2.new(0, 1)
+				o.HealthFill.Position = UDim2.fromScale(0, 1)
+				o.HealthFill.Size = UDim2.new(1, 0, 0, h - 2)
+				if grad then grad.Rotation = 90 end
+				if hpSlot == "Left" then leftOff = 13 else rightOff = 13 end
+			end
 			if s.Glow then o.HealthGlow.Color = health < 0.5 and LOW:Lerp(MID, health * 2) or MID:Lerp(HIGH, (health - 0.5) * 2) end
 		end
+
+		local sideY = { Left = 0, Right = 0 }
+		local function placeLabel(label, slot, text)
+			label.Text = text
+			if slot == "Top" then
+				label.AnchorPoint = Vector2.new(0.5, 1)
+				label.TextXAlignment = Enum.TextXAlignment.Center
+				label.Position = UDim2.fromOffset(x + w / 2, y - topOff)
+				topOff += 13
+			elseif slot == "Bottom" then
+				label.AnchorPoint = Vector2.new(0.5, 0)
+				label.TextXAlignment = Enum.TextXAlignment.Center
+				label.Position = UDim2.fromOffset(x + w / 2, y + h + botOff)
+				botOff += 13
+			elseif slot == "Left" then
+				label.AnchorPoint = Vector2.new(1, 0)
+				label.TextXAlignment = Enum.TextXAlignment.Right
+				label.Position = UDim2.fromOffset(x - leftOff, y + sideY.Left)
+				sideY.Left += 13
+			else
+				label.AnchorPoint = Vector2.new(0, 0)
+				label.TextXAlignment = Enum.TextXAlignment.Left
+				label.Position = UDim2.fromOffset(x + w + rightOff, y + sideY.Right)
+				sideY.Right += 13
+			end
+		end
+
 		o.NameLabel.Visible = s.Name
-		if s.Name then
-			o.NameLabel.Text = name or ""
-			o.NameLabel.Position = UDim2.fromOffset(x + w / 2, y - 18)
-		end
-		local bottomY = y + h + 4
+		if s.Name then placeLabel(o.NameLabel, nameSlot, name or "") end
 		o.DistanceLabel.Visible = s.Distance
-		if s.Distance then
-			o.DistanceLabel.Text = tostring(math.floor((distance or 0) + 0.5)) .. "m"
-			o.DistanceLabel.Position = UDim2.fromOffset(x + w / 2, bottomY)
-			bottomY += 13
-		end
+		if s.Distance then placeLabel(o.DistanceLabel, distSlot, tostring(math.floor((distance or 0) + 0.5)) .. "m") end
 		o.WeaponLabel.Visible = s.Weapon == true and weaponText ~= nil and weaponText ~= ""
-		if o.WeaponLabel.Visible then
-			o.WeaponLabel.Text = weaponText
-			o.WeaponLabel.Position = UDim2.fromOffset(x + w / 2, bottomY)
-		end
+		if o.WeaponLabel.Visible then placeLabel(o.WeaponLabel, wepSlot, weaponText) end
 	end
 	local function layoutWorldExtras(o, s, char, cam, sx, sy)
 		sx, sy = sx or 1, sy or 1
@@ -5553,7 +5702,7 @@ return function(Lib)
 		if player == LocalPlayer and not s.SelfChams then return end
 		if not isChamsEnemy(player, s) then return end
 
-		local isFast = (s.ChamsMode or "Fast") == "Fast"
+		local isFast = (s.ChamsMode or "Textured") == "Fast"
 		local maxChars = math.clamp(math.floor(tonumber(s.ChamsMaxCharacters) or 6), 1, 32)
 		if not isFast then
 			local count = 0
@@ -5629,6 +5778,12 @@ return function(Lib)
 			removeChamsCharacter(p)
 			if p.Character then trackChamsCharacter(p, p.Character) end
 		end
+		Chams.LastCamCF = nil
+		Chams.LastFov = nil
+		Chams.LastImageTrans = nil
+		if (ESP.Settings.ChamsMode or "Textured") ~= "Fast" then
+			Chams.LastPreset = nil
+		end
 	end
 
 	local function applyChamsTextures()
@@ -5703,7 +5858,7 @@ return function(Lib)
 			return
 		end
 
-		local isFast = (s.ChamsMode or "Fast") == "Fast"
+		local isFast = (s.ChamsMode or "Textured") == "Fast"
 		if isFast and vp.Visible then
 			vp.Visible = false
 		end
@@ -5715,7 +5870,7 @@ return function(Lib)
 			if Chams.UIScale then Chams.UIScale.Scale = 1 / resScale end
 		end
 
-		local structKey = tostring(s.ChamsMode or "Fast") .. "|" .. tostring(s.SelfChams) .. "|" .. tostring(s.TeamCheck) .. "|"
+		local structKey = tostring(s.ChamsMode or "Textured") .. "|" .. tostring(s.SelfChams) .. "|" .. tostring(s.TeamCheck) .. "|"
 			.. tostring(s.ChamsAccessories) .. "|" .. tostring(s.ChamsSkipHandsAndFeet) .. "|"
 			.. tostring(s.ChamsTextureHandsAndFeet) .. "|" .. tostring(s.ChamsLimbSideFacesOnly) .. "|"
 			.. tostring(s.ChamsMaxCharacters) .. "|" .. tostring(s.ChamsMaxParts)
@@ -5774,7 +5929,7 @@ return function(Lib)
 		end
 		local myPos = myRoot and myRoot.Position
 		local maxDist = tonumber(s.ChamsMaxDistance)
-		if maxDist == nil then maxDist = 150 end
+		if maxDist == nil then maxDist = 300 end
 		local farDist = tonumber(s.ChamsFarStagger) or 65
 		local cullFrustum = s.ChamsFrustumCull ~= false
 		local marginX, marginY = vpSize.X * 0.06, vpSize.Y * 0.08
@@ -6220,7 +6375,8 @@ return function(Lib)
 		local header = C("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.new(1, 0, 0, HEAD), Parent = card })
 		local dot = C("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(6, 6), Parent = header })
 		Lib:Themed(dot, { BackgroundColor3 = "Accent" }); C("UICorner", { CornerRadius = UDim.new(1, 0), Parent = dot })
-		U.Text({ Text = "esp preview", Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -96, 1, 0), Parent = header }, "Text")
+		U.Text({ Text = "esp preview", Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -150, 1, 0), Parent = header }, "Text")
+		local arrangeButton = U.Text({ Text = "arrange", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -76, 0, 0), Size = UDim2.new(0, 56, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = header }, "DimText", "TextButton")
 		local dockButton = U.Text({ Text = "pop out", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 60, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = header }, "DimText", "TextButton")
 		local line = C("Frame", { BackgroundColor3 = WHITE, Position = UDim2.fromOffset(0, HEAD), Size = UDim2.new(1, 0, 0, 1), Parent = card })
 		Lib:Themed(C("UIGradient", { Parent = line }), { Color = function(t) return ColorSequence.new(t.Accent, t.Background) end })
@@ -6241,7 +6397,12 @@ return function(Lib)
 		local grip = U.Text({ Text = "◢", TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(1, -18, 1, -19), Size = UDim2.fromOffset(16, 16), ZIndex = 6, Parent = card }, "DimText", "TextButton")
 		local bottomEdge = C("TextButton", { BackgroundTransparency = 1, Text = "", Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, -18, 0, 6), ZIndex = 6, Parent = card })
 		local rightEdge = C("TextButton", { BackgroundTransparency = 1, Text = "", Position = UDim2.new(1, -6, 0, HEAD), Size = UDim2.new(0, 6, 1, -(HEAD + 18)), ZIndex = 6, Parent = card })
+		local arranging = false
 		local function updateFooter(s)
+			if arranging then
+				footer.Text = '<font transparency="0.2">drag name / distance / health / weapon onto any slot to swap</font>'
+				return
+			end
 			local on = {}
 			for _, k in ipairs({ "Box", "Fill", "Glow", "Skeleton", "HeadDot", "Name", "HealthBar", "Distance", "Weapon", "Tracer", "Chams" }) do
 				if s[k] then table.insert(on, (k == "HealthBar" and "health" or (k == "HeadDot" and "head" or k:lower()))) end
@@ -6257,6 +6418,117 @@ return function(Lib)
 		local overlay = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = stage })
 		local parts = buildParts(overlay, true)
 		local empty = U.Text({ Text = "no character to preview", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = overlay }, "DimText")
+
+		-- Interactive drag-to-swap layout overlay (toggled with "arrange" in the header)
+		local arrangeLayer = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8, Visible = false, Parent = stage })
+		local SLOT_META = {
+			{ Id = "Top", Pos = UDim2.fromScale(0.5, 0.1), Anchor = Vector2.new(0.5, 0.5) },
+			{ Id = "Bottom", Pos = UDim2.fromScale(0.5, 0.9), Anchor = Vector2.new(0.5, 0.5) },
+			{ Id = "Left", Pos = UDim2.fromScale(0.14, 0.5), Anchor = Vector2.new(0.5, 0.5) },
+			{ Id = "Right", Pos = UDim2.fromScale(0.86, 0.5), Anchor = Vector2.new(0.5, 0.5) },
+		}
+		local ELEM_LABELS = { Name = "name", Distance = "distance", HealthBar = "health", Weapon = "weapon" }
+		local slotZones, elemChips = {}, {}
+		local draggingKey = nil
+		for _, meta in ipairs(SLOT_META) do
+			local zone = C("Frame", {
+				Position = meta.Pos, AnchorPoint = meta.Anchor, Size = UDim2.fromOffset(66, 22),
+				BackgroundTransparency = 0.55, ZIndex = 8, Parent = arrangeLayer,
+			})
+			Lib:Themed(zone, { BackgroundColor3 = "Element" })
+			local zStroke = U.Stroke(zone, "Outline"); U.Corner(zone, 4)
+			local zHint = U.Text({
+				Text = meta.Id:lower(), Size = UDim2.fromScale(1, 1),
+				TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 0.55, ZIndex = 8, Parent = zone,
+			}, "DimText")
+			slotZones[meta.Id] = { Frame = zone, Stroke = zStroke, Hint = zHint, Meta = meta }
+		end
+		local function syncArrangeChips()
+			local s = ESP.Settings
+			for _, key in ipairs({ "Name", "Distance", "HealthBar", "Weapon" }) do
+				local chip = elemChips[key]
+				if chip and draggingKey ~= key then
+					local slot = getEspSlot(s, key)
+					local z = slotZones[slot]
+					if z then
+						chip.Position = z.Meta.Pos
+						chip.AnchorPoint = z.Meta.Anchor
+					end
+				end
+			end
+		end
+		local function nearestSlotAt(absPos)
+			local bestId, bestDist = nil, math.huge
+			for id, z in pairs(slotZones) do
+				local c = z.Frame.AbsolutePosition + z.Frame.AbsoluteSize * 0.5
+				local d = (absPos - c).Magnitude
+				if d < bestDist then bestId, bestDist = id, d end
+			end
+			return bestId
+		end
+		local function highlightSlot(activeId)
+			for id, z in pairs(slotZones) do
+				local hit = (id == activeId)
+				Lib:Themed(z.Stroke, { Color = hit and "Accent" or "Outline" })
+				z.Frame.BackgroundTransparency = hit and 0.25 or 0.55
+			end
+		end
+		for key, lbl in pairs(ELEM_LABELS) do
+			local chip = U.Text({
+				Text = lbl, Size = UDim2.fromOffset(62, 18), AnchorPoint = Vector2.new(0.5, 0.5),
+				TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 10, Parent = arrangeLayer,
+			}, "Text", "TextButton")
+			chip.BackgroundTransparency = 0.1
+			Lib:Themed(chip, { BackgroundColor3 = "SectionBackground" })
+			U.Stroke(chip, "Accent"); U.Corner(chip, 4)
+			elemChips[key] = chip
+			self.Maid:Give(chip.InputBegan:Connect(function(input)
+				if not arranging or not U.IsClick(input) then return end
+				draggingKey = key
+				chip.ZIndex = 12
+				local origin = chip.AbsolutePosition + chip.AbsoluteSize * 0.5
+				local start = Vector2.new(input.Position.X, input.Position.Y)
+				local stagePos = arrangeLayer.AbsolutePosition
+				local hovered = getEspSlot(ESP.Settings, key)
+				highlightSlot(hovered)
+				Lib.Input.BeginDrag(input, function(move)
+					if self.Destroyed then return end
+					local delta = Vector2.new(move.Position.X, move.Position.Y) - start
+					local targetAbs = origin + delta
+					chip.Position = UDim2.fromOffset(targetAbs.X - stagePos.X, targetAbs.Y - stagePos.Y)
+					hovered = nearestSlotAt(targetAbs)
+					highlightSlot(hovered)
+				end, function()
+					chip.ZIndex = 10
+					local fromSlot = getEspSlot(ESP.Settings, key)
+					if hovered and hovered ~= fromSlot then
+						local nextLayout = {}
+						for _, k in ipairs({ "Name", "Distance", "HealthBar", "Weapon" }) do
+							nextLayout[k] = getEspSlot(ESP.Settings, k)
+						end
+						local occupant = nil
+						for k, v in pairs(nextLayout) do
+							if k ~= key and v == hovered then occupant = k; break end
+						end
+						nextLayout[key] = hovered
+						if occupant then nextLayout[occupant] = fromSlot end
+						ESP:Set("Layout", nextLayout)
+					end
+					draggingKey = nil
+					highlightSlot(nil)
+					syncArrangeChips()
+				end, "drag")
+			end))
+		end
+		syncArrangeChips()
+		self.Maid:Give(arrangeButton.Activated:Connect(function()
+			arranging = not arranging
+			arrangeLayer.Visible = arranging
+			arrangeButton.Text = arranging and "done" or "arrange"
+			Lib:Themed(arrangeButton, { TextColor3 = arranging and "Accent" or "DimText" })
+			if arranging then syncArrangeChips() end
+			updateFooter(ESP.Settings)
+		end))
 
 		local model, chamsModel, center, front, distance, modelSize
 		local modelParts, chamsParts, chamsTextures = {}, {}, {}
@@ -6512,7 +6784,7 @@ return function(Lib)
 		bindResize(rightEdge, true, false)
 		-- Drag on the character to turn it yourself, scroll to zoom.
 		self.Maid:Give(overlay.InputBegan:Connect(function(input)
-			if not U.IsClick(input) then return end
+			if arranging or not U.IsClick(input) then return end
 			local startX, startAngle = input.Position.X, angle
 			rotating = true
 			Lib.Input.BeginDrag(input, function(move) angle = startAngle - (move.Position.X - startX) * 0.012 end, function() rotating = false end, "drag")
@@ -6544,6 +6816,7 @@ return function(Lib)
 			draw()
 		end))
 		self.Maid:Give(ESP.Changed:Connect(function()
+			if arranging then syncArrangeChips() end
 			draw()
 		end))
 		if LocalPlayer and not opts.Model then

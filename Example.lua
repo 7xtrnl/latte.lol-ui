@@ -191,7 +191,14 @@ do
 	local Cham = Tabs.Visuals:AddSection("chams effects", "Left")
 	Cham:AddToggle("esp_chams", { Text = "chams", Callback = esp("Chams") })
 		:AddColorPicker("esp_chams_color", { Default = Color3.fromRGB(139, 103, 255), Callback = esp("ChamsColor") })
+	Cham:AddDropdown("esp_chams_mode", {
+		Text = "mode",
+		Values = { "Fast", "Textured" },
+		Default = "Fast",
+		Callback = esp("ChamsMode"),
+	})
 	Cham:AddToggle("esp_self_chams", { Text = "self chams", Callback = esp("SelfChams") })
+	Cham:AddToggle("esp_chams_top", { Text = "always on top", Default = true, Callback = esp("ChamsAlwaysOnTop") })
 	Cham:AddDropdown("esp_chams_preset", {
 		Text = "preset",
 		Values = Library.ChamsPresetNames,
@@ -205,14 +212,17 @@ do
 		end,
 	})
 	Cham:AddSlider("esp_chams_alpha", { Text = "body transparency", Min = 0, Max = 100, Default = 18, Suffix = "%", Callback = function(v) Library:SetESP("ChamsTransparency", v / 100) end })
+	Cham:AddSlider("esp_chams_outline_alpha", { Text = "outline transparency", Min = 0, Max = 100, Default = 15, Suffix = "%", Callback = function(v) Library:SetESP("ChamsOutlineTransparency", v / 100) end })
 	Cham:AddSlider("esp_chams_tex_alpha", { Text = "texture transparency", Min = 0, Max = 100, Default = 12, Suffix = "%", Callback = function(v) Library:SetESP("ChamsTextureTransparency", v / 100) end })
 	Cham:AddSlider("esp_chams_studs", { Text = "texture tile size", Min = 0.5, Max = 5, Default = 1.5, Rounding = 1, Increment = 0.1, Callback = esp("ChamsTextureStuds") })
+	Cham:AddToggle("esp_chams_scroll_on", { Text = "scroll texture", Default = true, Callback = esp("ChamsScroll") })
 	Cham:AddSlider("esp_chams_scroll", { Text = "scroll speed", Min = 0, Max = 3, Default = 0.65, Rounding = 2, Increment = 0.05, Callback = esp("ChamsScrollSpeed") })
 	Cham:AddSlider("esp_chams_pulse_speed", { Text = "pulse speed", Min = 0, Max = 4, Default = 1.35, Rounding = 2, Increment = 0.05, Callback = esp("ChamsPulseSpeed") })
 	Cham:AddSlider("esp_chams_pulse_amt", { Text = "pulse amount", Min = 0, Max = 30, Default = 5.5, Rounding = 1, Increment = 0.5, Suffix = "%", Callback = function(v) Library:SetESP("ChamsPulseAmount", v / 100) end })
+	Cham:AddSlider("esp_chams_dist", { Text = "chams max distance", Min = 0, Max = 1000, Default = 150, Increment = 25, Suffix = " studs", Callback = esp("ChamsMaxDistance") })
 	Cham:AddToggle("esp_chams_accessories", { Text = "include accessories", Callback = esp("ChamsAccessories") })
-	Cham:AddSlider("esp_chams_res", { Text = "viewport resolution", Min = 40, Max = 100, Default = 70, Suffix = "%", Callback = function(v) Library:SetESP("ChamsResolution", v / 100) end })
-	Cham:AddSlider("esp_chams_hz", { Text = "update rate", Min = 0, Max = 60, Default = 45, Suffix = " hz", Callback = esp("ChamsUpdateHz") })
+	Cham:AddSlider("esp_chams_res", { Text = "viewport resolution", Min = 40, Max = 100, Default = 50, Suffix = "%", Callback = function(v) Library:SetESP("ChamsResolution", v / 100) end })
+	Cham:AddSlider("esp_chams_hz", { Text = "update rate", Min = 0, Max = 60, Default = 30, Suffix = " hz", Callback = esp("ChamsUpdateHz") })
 	Cham:AddToggle("esp_chams_frustum", { Text = "frustum cull", Default = true, Callback = esp("ChamsFrustumCull") })
 	Esp:AddDivider("filters")
 	Esp:AddToggle("esp_team", { Text = "skip teammates", Callback = esp("TeamCheck") })

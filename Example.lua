@@ -4962,7 +4962,7 @@ return function(Lib)
 			Glow = true, GlowRadius = 18, GlowIntensity = 0.95, GlowImage = nil,
 			Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
 			ChamsPreset = "Violet Plasma",
-			ChamsMode = "Fast",
+			ChamsMode = "Textured",
 			ChamsColor = Color3.fromRGB(139, 103, 255),
 			ChamsOutlineTransparency = 0.15,
 			ChamsAlwaysOnTop = true,
@@ -5553,7 +5553,7 @@ return function(Lib)
 		if player == LocalPlayer and not s.SelfChams then return end
 		if not isChamsEnemy(player, s) then return end
 
-		local isFast = (s.ChamsMode or "Fast") == "Fast"
+		local isFast = (s.ChamsMode or "Textured") == "Fast"
 		local maxChars = math.clamp(math.floor(tonumber(s.ChamsMaxCharacters) or 6), 1, 32)
 		if not isFast then
 			local count = 0
@@ -5703,7 +5703,7 @@ return function(Lib)
 			return
 		end
 
-		local isFast = (s.ChamsMode or "Fast") == "Fast"
+		local isFast = (s.ChamsMode or "Textured") == "Fast"
 		if isFast and vp.Visible then
 			vp.Visible = false
 		end
@@ -5715,7 +5715,7 @@ return function(Lib)
 			if Chams.UIScale then Chams.UIScale.Scale = 1 / resScale end
 		end
 
-		local structKey = tostring(s.ChamsMode or "Fast") .. "|" .. tostring(s.SelfChams) .. "|" .. tostring(s.TeamCheck) .. "|"
+		local structKey = tostring(s.ChamsMode or "Textured") .. "|" .. tostring(s.SelfChams) .. "|" .. tostring(s.TeamCheck) .. "|"
 			.. tostring(s.ChamsAccessories) .. "|" .. tostring(s.ChamsSkipHandsAndFeet) .. "|"
 			.. tostring(s.ChamsTextureHandsAndFeet) .. "|" .. tostring(s.ChamsLimbSideFacesOnly) .. "|"
 			.. tostring(s.ChamsMaxCharacters) .. "|" .. tostring(s.ChamsMaxParts)

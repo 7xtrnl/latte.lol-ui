@@ -162,23 +162,25 @@ return function(Lib)
 		return math.clamp(math.floor(tonumber(Lib.Theme.DoubleBorderInset) or 2), 1, 4)
 	end
 
-	--- Optional inner 1px outline ring for the classic double-border look (Border outer -> gap -> Outline inner).
-	--- Follows Lib.Theme.DoubleBorder and Lib.Theme.DoubleBorderInset live.
+	--- Draw directly on the surface, not on a scale-sized child Frame. Child rings
+	--- are affected by UIPadding and AutomaticSize and can draw across the content.
+	function Utility.InsetStroke(parent, zIndex)
+		local stroke = Utility.Stroke(parent, "Outline")
+		stroke.Name = "InnerBorder"
+		stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+		stroke.ZIndex = zIndex or 5
+		Lib:Themed(stroke, {
+			BorderOffset = function() return UDim.new(0, -Utility.BorderInset()) end,
+		})
+		return stroke
+	end
+
+	--- Optional inner outline; follows the parent's corners without taking layout space.
+	--- maxRadius is retained for compatibility; the parent's UICorner defines both borders.
 	function Utility.DoubleBorder(parent, maxRadius, zIndex)
-		local inset = Utility.BorderInset()
-		local ring = Create("Frame", {
-			Name = "InnerBorder", BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(inset, inset), Size = UDim2.new(1, -inset * 2, 1, -inset * 2),
-			ZIndex = zIndex or 5, Parent = parent,
-		})
-		Utility.Corner(ring, maxRadius)
-		local stroke = Utility.Stroke(ring, "Outline")
-		Lib:Themed(ring, {
-			Visible = function(t) return t.DoubleBorder ~= false end,
-			Position = function() local i = Utility.BorderInset(); return UDim2.fromOffset(i, i) end,
-			Size = function() local i = Utility.BorderInset(); return UDim2.new(1, -i * 2, 1, -i * 2) end,
-		})
-		return ring, stroke
+		local stroke = Utility.InsetStroke(parent, zIndex)
+		Lib:Themed(stroke, { Enabled = function(t) return t.DoubleBorder ~= false end })
+		return stroke, stroke
 	end
 
 	--- Renders a pixel-art matrix (array of strings) with a palette into a Frame.
@@ -3991,14 +3993,10 @@ return function(Lib)
   -- Inner 1px outline ring. A gradient on its stroke carries the outline animation.
   do
    local WHITE = Color3.new(1, 1, 1)
-   local inset = U.BorderInset()
-   local ring = C("Frame", { Name = "Outline", BackgroundTransparency = 1, Position = UDim2.fromOffset(inset, inset), Size = UDim2.new(1, -inset * 2, 1, -inset * 2), ZIndex = 20, Parent = self.Root }); U.Corner(ring)
-   Lib:Themed(ring, {
-    Visible = function(t) return t.DoubleBorder ~= false or (t.OutlineAnimation or "None") ~= "None" end,
-    Position = function() local i = U.BorderInset(); return UDim2.fromOffset(i, i) end,
-    Size = function() local i = U.BorderInset(); return UDim2.new(1, -i * 2, 1, -i * 2) end,
+   local stroke = U.InsetStroke(self.Root, 20)
+   Lib:Themed(stroke, {
+    Enabled = function(t) return t.DoubleBorder ~= false or (t.OutlineAnimation or "None") ~= "None" end,
    })
-   local stroke = U.Stroke(ring, "Outline")
    Lib:Themed(stroke, { Color = function(t) return (t.OutlineAnimation or "None") ~= "None" and WHITE or t.Outline end })
    local gradient = C("UIGradient", { Enabled = false, Parent = stroke })
    self.OutlineStroke, self.OutlineGradient = stroke, gradient

@@ -4970,15 +4970,15 @@ return function(Lib)
 			ChamsPulseSpeed = 1.35,
 			ChamsPulseAmount = 0.055,
 			ChamsAccessories = false,
-			ChamsResolution = 0.7,
-			ChamsUpdateHz = 45,
+			ChamsResolution = 0.5,
+			ChamsUpdateHz = 30,
 			ChamsFrustumCull = true,
-			ChamsMaxCharacters = 8,
+			ChamsMaxCharacters = 6,
 			ChamsMaxParts = 20,
 			ChamsFarStagger = 65,
 			ChamsLimbSideFacesOnly = true,
 			ChamsTextureHandsAndFeet = false,
-			ChamsSkipHandsAndFeet = false,
+			ChamsSkipHandsAndFeet = true,
 			BoxColor = Color3.fromRGB(255, 120, 120), BoxColor2 = Color3.fromRGB(255, 196, 120),
 			TextColor = Color3.fromRGB(255, 255, 255),
 		},
@@ -5393,12 +5393,11 @@ return function(Lib)
 	end
 
 	local ALL_FACES = Enum.NormalId:GetEnumItems()
-	local FIVE_FACES = {
+	local FOUR_FACES = {
 		Enum.NormalId.Front,
 		Enum.NormalId.Back,
 		Enum.NormalId.Left,
 		Enum.NormalId.Right,
-		Enum.NormalId.Top,
 	}
 	local HAND_FOOT_PARTS = {
 		LeftHand = true, RightHand = true,
@@ -5408,7 +5407,7 @@ return function(Lib)
 		Gui = nil, Viewport = nil, UIScale = nil, World = nil, Camera = nil,
 		Records = {}, PlayerConns = {}, MoveParts = {}, MoveCFrames = {},
 		ActiveTexture = "", LoadGen = 0,
-		Scroll = 0, Elapsed = 0, TexAccum = 0, TexTick = 0,
+		Scroll = 0, Elapsed = 0, TexAccum = 0, TexTick = 0, FrameTick = 0,
 		LastCamCF = nil, LastFov = nil, LastImageTrans = nil, LastResScale = nil,
 		LastPreset = nil, LastColor = nil, LastStuds = nil, LastTexTrans = nil,
 		LastStructKey = nil, CachedMyRoot = nil,
@@ -5489,7 +5488,7 @@ return function(Lib)
 		if not s.ChamsTextureHandsAndFeet and HAND_FOOT_PARTS[source.Name] then
 			textures = {}
 		else
-			local faceList = (s.ChamsLimbSideFacesOnly ~= false) and FIVE_FACES or ALL_FACES
+			local faceList = (s.ChamsLimbSideFacesOnly ~= false) and FOUR_FACES or ALL_FACES
 			local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
 			local texTrans = math.clamp(tonumber(s.ChamsTextureTransparency) or 0.12, 0, 1)
 			textures = table.create(#faceList)
@@ -5694,13 +5693,14 @@ return function(Lib)
 			applyChamsTextures()
 		end
 
-		local hz = tonumber(s.ChamsUpdateHz) or 45
+		local hz = tonumber(s.ChamsUpdateHz) or 30
 		local texInterval = hz > 0 and (1 / hz) or 0
 		local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
 		local scrollSpeed = tonumber(s.ChamsScrollSpeed) or 0.65
 		local pulseSpeed = tonumber(s.ChamsPulseSpeed) or 1.35
 		local pulseAmt = tonumber(s.ChamsPulseAmount) or 0.055
 
+		Chams.FrameTick += 1
 		Chams.TexAccum += dt
 		local updateTex = false
 		local stepDt = dt
@@ -5731,7 +5731,8 @@ return function(Lib)
 		local farDist = tonumber(s.ChamsFarStagger) or 65
 		local cullFrustum = s.ChamsFrustumCull ~= false
 		local marginX, marginY = vpSize.X * 0.06, vpSize.Y * 0.08
-		local hasScroll = scrollSpeed ~= 0
+		local hasScroll = scrollSpeed ~= 0 and (tonumber(s.ChamsTextureTransparency) or 0.12) < 0.99
+		local frameTick = Chams.FrameTick
 
 		local recIdx = 0
 		local anyInView = false
@@ -5780,21 +5781,27 @@ return function(Lib)
 			end
 
 			anyInView = true
+			local isFar = farDist > 0 and dist ~= nil and dist > farDist
+			local doMove = not isFar or ((recIdx + frameTick) % 2 == 0)
 			local doScroll = updateTex and hasScroll
-				and (farDist <= 0 or not dist or dist <= farDist or ((recIdx + Chams.TexTick) % 2 == 0))
+				and (not isFar or (dist <= farDist * 1.5 and (recIdx + Chams.TexTick) % 2 == 0))
 
-			for _, entry in pairs(rec.Parts) do
-				if entry.Hidden then continue end
-				local cf = entry.Source.CFrame
-				if cf ~= entry.LastCFrame then
-					entry.LastCFrame = cf
-					Chams.MoveParts[#Chams.MoveParts + 1] = entry.Copy
-					Chams.MoveCFrames[#Chams.MoveCFrames + 1] = cf
-				end
-				if doScroll then
-					for _, tex in ipairs(entry.Textures) do
-						tex.OffsetStudsU = scroll
-						tex.OffsetStudsV = negScroll
+			if doMove or doScroll then
+				for _, entry in pairs(rec.Parts) do
+					if entry.Hidden then continue end
+					if doMove then
+						local cf = entry.Source.CFrame
+						if cf ~= entry.LastCFrame then
+							entry.LastCFrame = cf
+							Chams.MoveParts[#Chams.MoveParts + 1] = entry.Copy
+							Chams.MoveCFrames[#Chams.MoveCFrames + 1] = cf
+						end
+					end
+					if doScroll then
+						for _, tex in ipairs(entry.Textures) do
+							tex.OffsetStudsU = scroll
+							tex.OffsetStudsV = negScroll
+						end
 					end
 				end
 			end
@@ -6166,12 +6173,14 @@ return function(Lib)
 		local model, chamsModel, center, front, distance, modelSize
 		local modelParts, chamsParts, chamsTextures = {}, {}, {}
 		local angle, rotating, clock, zoom = 0, false, 0, 1
-		local lastFooterVersion, lastPreviewPreset = -1, nil
+		local lastFooterVersion, lastPreviewPreset, lastPreviewTexClock = -1, nil, 0
 
 		local function updateChamsPreview(s, forceSync)
 			local chamsOn = s.Chams == true and chamsModel ~= nil
 			chamsViewport.Visible = chamsOn
 			if not chamsOn then return end
+			if not forceSync and (clock - lastPreviewTexClock) < (1 / 30) then return end
+			lastPreviewTexClock = clock
 			local presetName = s.ChamsPreset or "Violet Plasma"
 			local preset = CHAMS_PRESETS[presetName]
 			local texId = (preset and chamsAssetCache[preset.Url]) or Chams.ActiveTexture or ""
@@ -6310,7 +6319,7 @@ return function(Lib)
 							if d:IsA("MeshPart") then d.TextureID = "" end
 							chamsParts[#chamsParts + 1] = d
 							if not HAND_FOOT_PARTS[d.Name] then
-								for _, face in ipairs(FIVE_FACES) do
+								for _, face in ipairs(FOUR_FACES) do
 									local tex = Instance.new("Texture")
 									tex.Name = "Energy"
 									tex.Face = face

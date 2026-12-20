@@ -157,17 +157,27 @@ return function(Lib)
 		return c
 	end
 
-	--- Optional inner 1px outline ring for the classic double-border look (Border outer -> 1px gap -> Outline inner).
-	--- Follows Lib.Theme.DoubleBorder live.
+	--- Pixel gap between the outer Border and inner Outline, shared by every framed surface.
+	function Utility.BorderInset()
+		return math.clamp(math.floor(tonumber(Lib.Theme.DoubleBorderInset) or 2), 1, 4)
+	end
+
+	--- Optional inner 1px outline ring for the classic double-border look (Border outer -> gap -> Outline inner).
+	--- Follows Lib.Theme.DoubleBorder and Lib.Theme.DoubleBorderInset live.
 	function Utility.DoubleBorder(parent, maxRadius, zIndex)
+		local inset = Utility.BorderInset()
 		local ring = Create("Frame", {
 			Name = "InnerBorder", BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2),
+			Position = UDim2.fromOffset(inset, inset), Size = UDim2.new(1, -inset * 2, 1, -inset * 2),
 			ZIndex = zIndex or 5, Parent = parent,
 		})
 		Utility.Corner(ring, maxRadius)
 		local stroke = Utility.Stroke(ring, "Outline")
-		Lib:Themed(ring, { Visible = function(t) return t.DoubleBorder ~= false end })
+		Lib:Themed(ring, {
+			Visible = function(t) return t.DoubleBorder ~= false end,
+			Position = function() local i = Utility.BorderInset(); return UDim2.fromOffset(i, i) end,
+			Size = function() local i = Utility.BorderInset(); return UDim2.new(1, -i * 2, 1, -i * 2) end,
+		})
 		return ring, stroke
 	end
 
@@ -430,7 +440,8 @@ return function(Lib)
 		GradientShift = 0.08,                   -- hue offset of that second colour (-0.5 .. 0.5)
 		OutlineAnimation = "Rotate",            -- "None" | "Rotate" | "Sweep" | "Pulse"
 		OutlineSpeed = 0.35,                    -- cycles per second
-		DoubleBorder = true,                    -- classic double border (Border outer + inner Outline) on window shell & overlay widgets
+		DoubleBorder = true,                    -- outer Border + inner Outline on windows, sections, lists, popups & widgets
+		DoubleBorderInset = 2,                  -- pixel gap between both strokes (1..4)
 		CustomCursor = true,
 		CursorScale = 2,
 	}
@@ -548,6 +559,7 @@ return function(Lib)
 				OutlineAnimation = Lib.Theme.OutlineAnimation,
 				OutlineSpeed = Lib.Theme.OutlineSpeed,
 				DoubleBorder = Lib.Theme.DoubleBorder,
+				DoubleBorderInset = Lib.Theme.DoubleBorderInset,
 				TextSize = Lib.Theme.TextSize,
 				CustomCursor = Lib.Theme.CustomCursor,
 				CursorScale = Lib.Theme.CursorScale,
@@ -1533,9 +1545,9 @@ return function(Lib)
 			Size = UDim2.fromOffset(self.Width, 0), ZIndex = 1, Parent = Lib.PopupGui,
 		})
 		Lib:Themed(self.Frame, { BackgroundColor3 = "Background" })
-		Utility.Stroke(self.Frame, "Border")
-		local inner = Create("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = self.Frame })
-		Utility.Stroke(inner, "Outline")
+		local popupStroke = Utility.Stroke(self.Frame, "Border")
+		Lib:Themed(popupStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end })
+		Utility.DoubleBorder(self.Frame, nil, 5)
 		local accent = Create("Frame", { Size = UDim2.new(1, 0, 0, 1), ZIndex = 5, Parent = self.Frame })
 		Lib:Themed(accent, { BackgroundColor3 = "Accent" }); Utility.Gradient(accent)
 		self.Content = Create("Frame", {
@@ -3479,7 +3491,7 @@ return function(Lib)
   if heading > 0 then self:_makeLabel({ Size = UDim2.new(1, 0, 0, 16) }) end
   if opts.Searchable then
    self.Search = U.Text({ Text = "", PlaceholderText = "search...", Position = UDim2.fromOffset(0, heading), Size = UDim2.new(1, 0, 0, 20), ClearTextOnFocus = false, Parent = self.Root }, "Text", "TextBox")
-   Lib:Themed(self.Search, { BackgroundColor3 = "Element", PlaceholderColor3 = "DimText" }); self.Search.BackgroundTransparency = 0; U.Padding(self.Search, 0, 6)
+   Lib:Themed(self.Search, { BackgroundColor3 = "Element", PlaceholderColor3 = "DimText" }); self.Search.BackgroundTransparency = 0; U.Padding(self.Search, 0, 6); U.Stroke(self.Search, "Border"); U.DoubleBorder(self.Search, nil, 3)
    local revision = 0
    self.Maid:Give(self.Search:GetPropertyChangedSignal("Text"):Connect(function()
     revision += 1; local current = revision
@@ -3498,14 +3510,22 @@ return function(Lib)
    return labels
   end
   if self.ColumnDefinitions then
-   local header = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, columnHeight), Parent = self.Root })
+   local header = C("Frame", { BackgroundTransparency = 0, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, columnHeight), Parent = self.Root })
+   Lib:Themed(header, { BackgroundColor3 = "SectionBackground" })
+   local headerLine = C("Frame", { Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1), Parent = header }); Lib:Themed(headerLine, { BackgroundColor3 = "Outline" })
    local texts = {}; for i, def in ipairs(self.ColumnDefinitions) do texts[i] = type(def) == "table" and def.Text or def end; cells(header, texts, "DimText")
   end
-  self.List = C("ScrollingFrame", { Position = UDim2.fromOffset(0, top + columnHeight), Size = UDim2.new(1, 0, 0, maxRows * rowHeight), CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = self.Root })
-  Lib:Themed(self.List, { BackgroundColor3 = "Element", ScrollBarImageColor3 = "Accent" }); U.Stroke(self.List, "Border")
+  local listFrame = C("Frame", { Position = UDim2.fromOffset(0, top + columnHeight), Size = UDim2.new(1, 0, 0, maxRows * rowHeight), ClipsDescendants = true, Parent = self.Root })
+  Lib:Themed(listFrame, { BackgroundColor3 = "Element" }); local listStroke = U.Stroke(listFrame, "Border"); Lib:Themed(listStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.DoubleBorder(listFrame, nil, 5)
+  self.List = C("ScrollingFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = listFrame })
+  Lib:Themed(self.List, { ScrollBarImageColor3 = "Accent" })
   for i = 1, maxRows + 1 do
    local button = C("TextButton", { BackgroundTransparency = 1, Visible = false, Size = UDim2.new(1, -3, 0, rowHeight), Parent = self.List })
-   local row = { Button = button, Labels = cells(button, {}, "Text") }; row.Custom = C("Frame", { BackgroundTransparency = 1, Visible = opts.RenderRow ~= nil, Size = UDim2.fromScale(1, 1), Parent = button })
+   Lib:Themed(button, { BackgroundColor3 = "ElementHover" })
+   local row = { Button = button, Labels = cells(button, {}, "Text"), Hovered = false }; row.Custom = C("Frame", { BackgroundTransparency = 1, Visible = opts.RenderRow ~= nil, Size = UDim2.fromScale(1, 1), Parent = button })
+   row.Marker = C("Frame", { Visible = false, Size = UDim2.new(0, 2, 1, -4), Position = UDim2.fromOffset(1, 2), ZIndex = 3, Parent = button }); Lib:Themed(row.Marker, { BackgroundColor3 = "Accent" })
+   self.Maid:Give(button.MouseEnter:Connect(function() row.Hovered = true; self:_renderRows() end))
+   self.Maid:Give(button.MouseLeave:Connect(function() row.Hovered = false; self:_renderRows() end))
    self.Maid:Give(button.Activated:Connect(function()
     if self.Disabled or not row.Item then return end
     local value = rowValue(row.Item)
@@ -3526,6 +3546,7 @@ return function(Lib)
    if item ~= nil then
     row.Button.Position = UDim2.fromOffset(0, (index - 1) * self.RowHeight)
     local value = rowValue(item); local selected = self.Multi and self.Value[value] == true or self.Value == value
+    row.Button.BackgroundTransparency = selected and 0.2 or (row.Hovered and 0.55 or 1); row.Marker.Visible = selected
     local texts = type(item) == "table" and item.Columns or { rowText(item) }; texts = texts or { rowText(item) }
     for n, label in ipairs(row.Labels) do label.Visible = self.Options.RenderRow == nil; label.Text = tostring(texts[n] or ""); Lib:Themed(label, { TextColor3 = selected and "Accent" or "Text" }) end
     if self.Options.RenderRow then U.SafeCall(self.Options.RenderRow, row.Custom, item, selected, index) end
@@ -3579,7 +3600,7 @@ return function(Lib)
   local self = E.new(Preview, self, flag, opts)
   self.Viewport = opts.Model ~= nil or opts.Viewport == true
   self.Display = C(self.Viewport and "ViewportFrame" or "ImageLabel", { Size = UDim2.fromScale(1, 1), Parent = self.Root })
-  Lib:Themed(self.Display, { BackgroundColor3 = "Element" }); U.Stroke(self.Display, "Border")
+  Lib:Themed(self.Display, { BackgroundColor3 = "Element" }); local imageStroke = U.Stroke(self.Display, "Border"); Lib:Themed(imageStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.DoubleBorder(self.Display, nil, 5)
   if self.Viewport then
    self.Camera = C("Camera", { Parent = self.Display }); self.Display.CurrentCamera = self.Camera
    self.World = C("WorldModel", { Parent = self.Display })
@@ -3628,7 +3649,7 @@ return function(Lib)
   assert(self.Max > self.Min, "progress Max must exceed Min")
 	  if opts.Text then self:_makeLabel({ Size = UDim2.new(1, 0, 0, 14) }) end
 	  self.Bar = C("Frame", { Position = UDim2.fromOffset(0, opts.Text and 18 or 0), Size = UDim2.new(1, 0, 0, 20), ClipsDescendants = true, Parent = self.Root })
-  Lib:Themed(self.Bar, { BackgroundColor3 = "Element" }); U.Stroke(self.Bar, "Border")
+  Lib:Themed(self.Bar, { BackgroundColor3 = "Element" }); local progressStroke = U.Stroke(self.Bar, "Border"); Lib:Themed(progressStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.DoubleBorder(self.Bar, nil, 5)
   self.Fill = C("Frame", { Size = UDim2.fromScale(0, 1), Parent = self.Bar }); Lib:Themed(self.Fill, { BackgroundColor3 = "Accent" }); U.Gradient(self.Fill)
   self.Display = U.Text({ Text = "", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = self.Bar })
   self:_set(opts.Default or self.Min, true); return self
@@ -3743,7 +3764,7 @@ return function(Lib)
  local I = Lib.Inset or 0
  local function frame(parent, title, order)
   local root = C("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order, Parent = parent })
-  Lib:Themed(root, { BackgroundColor3 = "SectionBackground", BackgroundTransparency = "SectionTransparency" }); U.Stroke(root, "Outline"); U.Corner(root, 8)
+  Lib:Themed(root, { BackgroundColor3 = "SectionBackground", BackgroundTransparency = "SectionTransparency" }); local sectionStroke = U.Stroke(root, "Border"); Lib:Themed(sectionStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.DoubleBorder(root, 8, 6); U.Corner(root, 8)
   local bar = C("Frame", { Size = UDim2.new(1, 0, 0, 1), Parent = root }); Lib:Themed(bar, { BackgroundColor3 = "Accent" }); U.Gradient(bar); U.Shade(root, 0.1)
 	  local head = U.Text({ Text = title, Size = UDim2.new(1, -20 - I * 2, 0, 25), Position = UDim2.fromOffset(10 + I, 1), Parent = root })
 	  local divider = C("Frame", { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 1), Parent = root }); Lib:Themed(divider, { BackgroundColor3 = "Outline" })
@@ -3970,8 +3991,13 @@ return function(Lib)
   -- Inner 1px outline ring. A gradient on its stroke carries the outline animation.
   do
    local WHITE = Color3.new(1, 1, 1)
-   local ring = C("Frame", { Name = "Outline", BackgroundTransparency = 1, Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ZIndex = 20, Parent = self.Root }); U.Corner(ring)
-   Lib:Themed(ring, { Visible = function(t) return t.DoubleBorder ~= false or (t.OutlineAnimation or "None") ~= "None" end })
+   local inset = U.BorderInset()
+   local ring = C("Frame", { Name = "Outline", BackgroundTransparency = 1, Position = UDim2.fromOffset(inset, inset), Size = UDim2.new(1, -inset * 2, 1, -inset * 2), ZIndex = 20, Parent = self.Root }); U.Corner(ring)
+   Lib:Themed(ring, {
+    Visible = function(t) return t.DoubleBorder ~= false or (t.OutlineAnimation or "None") ~= "None" end,
+    Position = function() local i = U.BorderInset(); return UDim2.fromOffset(i, i) end,
+    Size = function() local i = U.BorderInset(); return UDim2.new(1, -i * 2, 1, -i * 2) end,
+   })
    local stroke = U.Stroke(ring, "Outline")
    Lib:Themed(stroke, { Color = function(t) return (t.OutlineAnimation or "None") ~= "None" and WHITE or t.Outline end })
    local gradient = C("UIGradient", { Enabled = false, Parent = stroke })
@@ -4624,9 +4650,10 @@ return function(Lib)
   local empty = U.Text({ Text = opts.EmptyText or "nothing active", Size = UDim2.new(1, 0, 0, ROW), Visible = false, Parent = widget.Holder }, "DimText")
   local function row(i)
    local r = widget.Rows[i]; if r then return r end
-   r = { Root = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, (i - 1) * ROW), Size = UDim2.new(1, 0, 0, ROW), Parent = widget.Holder }) }
-   r.Name = U.Text({ RichText = true, Size = UDim2.new(1, -96, 1, 0), Parent = r.Root }, "Text")
-   r.Key = U.Text({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 92, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = r.Root }, "Accent")
+   r = { Root = C("Frame", { BackgroundTransparency = 0, Position = UDim2.fromOffset(0, (i - 1) * (ROW + 3)), Size = UDim2.new(1, 0, 0, ROW), Parent = widget.Holder }) }
+   Lib:Themed(r.Root, { BackgroundColor3 = "Element" }); local rowStroke = U.Stroke(r.Root, "Border"); Lib:Themed(rowStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.DoubleBorder(r.Root, nil, 3)
+   r.Key = U.Text({ Position = UDim2.fromOffset(6, 0), Size = UDim2.new(0, 42, 1, 0), Parent = r.Root }, "Accent")
+   r.Name = U.Text({ RichText = true, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -54, 1, 0), Parent = r.Root }, "Text")
    widget.Rows[i] = r; return r
   end
   function widget:_draw()
@@ -4639,7 +4666,7 @@ return function(Lib)
     local r = row(i)
     local mode = opts.ShowMode ~= false and (' <font transparency="0.55">' .. bind.Value.Mode:lower() .. "</font>") or ""
     r.Name.Text = esc(bind.Text) .. mode
-    r.Key.Text = bind.GetDisplay and bind:GetDisplay() or Lib.Input.KeyName(bind.Value.Key)
+    r.Key.Text = "[" .. (bind.GetDisplay and bind:GetDisplay() or Lib.Input.KeyName(bind.Value.Key)) .. "]"
     Lib:Themed(r.Name, { TextColor3 = bind.State and "Text" or "DimText" })
     Lib:Themed(r.Key, { TextColor3 = bind.State and "Accent" or "DimText" })
     r.Root.Visible = true
@@ -4647,7 +4674,7 @@ return function(Lib)
    for i = #binds + 1, #self.Rows do self.Rows[i].Root.Visible = false end
    empty.Visible = #binds == 0
    self.Count = #binds
-   self.Root.Size = UDim2.fromOffset(width, TOP + GAP + math.max(1, #binds) * ROW + BOTTOM)
+   self.Root.Size = UDim2.fromOffset(width, TOP + GAP + math.max(1, #binds) * ROW + math.max(0, #binds - 1) * 3 + BOTTOM)
    self.Root.Visible = self.Visible and not (opts.HideWhenEmpty and #binds == 0)
   end
   --- Queues one redraw; many state changes in the same frame cost a single update.
@@ -4686,7 +4713,7 @@ return function(Lib)
   local height = math.max(42, bounds.Y + 18)
   local n = { Height = height, Maid = U.Maid.new(), Changed = Lib.Signal.new() }
   n.Root = C("TextButton", { Size = UDim2.fromOffset(width, height), Position = UDim2.fromOffset(screen.X + 8, 12), Parent = Lib.WidgetGui })
-  Lib:Themed(n.Root, { BackgroundColor3 = "Background" }); U.Stroke(n.Root, "Outline"); n.Maid:Give(n.Root)
+  Lib:Themed(n.Root, { BackgroundColor3 = "Background" }); local noteStroke = U.Stroke(n.Root, "Border"); Lib:Themed(noteStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.DoubleBorder(n.Root, nil, 5); n.Maid:Give(n.Root)
   n.Label = U.Text({ Text = tostring(text), TextWrapped = true, TextTruncate = Enum.TextTruncate.None, Position = UDim2.fromOffset(10 + (Lib.Inset or 0), 4), Size = UDim2.new(1, -20 - (Lib.Inset or 0) * 2, 1, -9), Parent = n.Root })
   local line = C("Frame", { Size = UDim2.new(0, 2, 1, 0), Parent = n.Root }); Lib:Themed(line, { BackgroundColor3 = token })
   n.Progress = C("Frame", { Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 2), Parent = n.Root }); Lib:Themed(n.Progress, { BackgroundColor3 = token })
@@ -6929,6 +6956,7 @@ return function(Lib)
   section:AddToggle({ Text = "Accent gradients", Default = Lib.Theme.Gradients ~= false, Callback = function(v) Lib:SetTheme({ Gradients = v }) end })
   section:AddSlider({ Text = "Gradient hue shift", Min = -0.5, Max = 0.5, Default = Lib.Theme.GradientShift, Rounding = 2, Increment = 0.01, Callback = function(v) Lib:SetTheme({ GradientShift = v }) end })
   section:AddToggle({ Text = "Double border", Default = Lib.Theme.DoubleBorder ~= false, Callback = function(v) Lib:SetTheme({ DoubleBorder = v }) end })
+  section:AddSlider({ Text = "Double border gap", Min = 1, Max = 4, Default = Lib.Theme.DoubleBorderInset, Increment = 1, Suffix = " px", Callback = function(v) Lib:SetTheme({ DoubleBorderInset = v }) end })
   section:AddDropdown({ Text = "Outline animation", Values = { "None", "Rotate", "Sweep", "Pulse" }, Default = Lib.Theme.OutlineAnimation or "None", Callback = function(v) Lib:SetTheme({ OutlineAnimation = v }) end })
   section:AddSlider({ Text = "Outline speed", Min = 0.05, Max = 2, Default = Lib.Theme.OutlineSpeed, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ OutlineSpeed = v }) end })
   section:AddDropdown({ Text = "Background pattern", Values = { "None", "Dots", "Grid", "Scanlines", "Checkers" }, Default = Lib.Theme.BackgroundPattern, Callback = function(v) Lib:SetTheme({ BackgroundPattern = v }) end })

@@ -4980,6 +4980,7 @@ return function(Lib)
 			ChamsMaxCharacters = 6,
 			ChamsMaxParts = 20,
 			ChamsMaxDistance = 150,
+			ChamsMaxDistance = 300,
 			ChamsFarStagger = 65,
 			ChamsLimbSideFacesOnly = true,
 			ChamsTextureHandsAndFeet = false,
@@ -5629,6 +5630,12 @@ return function(Lib)
 			removeChamsCharacter(p)
 			if p.Character then trackChamsCharacter(p, p.Character) end
 		end
+		Chams.LastCamCF = nil
+		Chams.LastFov = nil
+		Chams.LastImageTrans = nil
+		if (ESP.Settings.ChamsMode or "Textured") ~= "Fast" then
+			Chams.LastPreset = nil
+		end
 	end
 
 	local function applyChamsTextures()
@@ -5775,6 +5782,7 @@ return function(Lib)
 		local myPos = myRoot and myRoot.Position
 		local maxDist = tonumber(s.ChamsMaxDistance)
 		if maxDist == nil then maxDist = 150 end
+		if maxDist == nil then maxDist = 300 end
 		local farDist = tonumber(s.ChamsFarStagger) or 65
 		local cullFrustum = s.ChamsFrustumCull ~= false
 		local marginX, marginY = vpSize.X * 0.06, vpSize.Y * 0.08

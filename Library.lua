@@ -4962,11 +4962,14 @@ return function(Lib)
 			Glow = true, GlowRadius = 18, GlowIntensity = 0.95, GlowImage = nil,
 			Gradient = true, Fill = true, FillImage = nil, FillTransparency = 0.75,
 			ChamsPreset = "Violet Plasma",
+			ChamsMode = "Fast",
 			ChamsColor = Color3.fromRGB(139, 103, 255),
+			ChamsOutlineTransparency = 0.15,
 			ChamsAlwaysOnTop = true,
 			ChamsTransparency = 0.18,
 			ChamsTextureTransparency = 0.12,
 			ChamsTextureStuds = 1.5,
+			ChamsScroll = true,
 			ChamsScrollSpeed = 0.65,
 			ChamsPulseSpeed = 1.35,
 			ChamsPulseAmount = 0.055,
@@ -4976,6 +4979,7 @@ return function(Lib)
 			ChamsFrustumCull = true,
 			ChamsMaxCharacters = 6,
 			ChamsMaxParts = 20,
+			ChamsMaxDistance = 150,
 			ChamsFarStagger = 65,
 			ChamsLimbSideFacesOnly = true,
 			ChamsTextureHandsAndFeet = false,
@@ -5432,6 +5436,7 @@ return function(Lib)
 		for _, entry in pairs(rec.Parts) do
 			disconnectList(entry.Conns)
 		end
+		if rec.Highlight then rec.Highlight:Destroy() end
 		if rec.Model then rec.Model:Destroy() end
 	end
 
@@ -5543,36 +5548,57 @@ return function(Lib)
 
 	local function trackChamsCharacter(player, character)
 		removeChamsCharacter(player)
-		if not ESP.Created or not character or not Chams.World then return end
+		if not ESP.Created or not character or not Chams.Gui then return end
 		local s = ESP.Settings
 		if player == LocalPlayer and not s.SelfChams then return end
 		if not isChamsEnemy(player, s) then return end
 
-		local maxChars = math.clamp(math.floor(tonumber(s.ChamsMaxCharacters) or 8), 1, 32)
-		local count = 0
-		for _ in pairs(Chams.Records) do count += 1 end
-		if count >= maxChars then return end
-
-		local model = Instance.new("Model")
-		model.Name = player.Name .. "_Chams"
-		model.Parent = Chams.World
+		local isFast = (s.ChamsMode or "Fast") == "Fast"
+		local maxChars = math.clamp(math.floor(tonumber(s.ChamsMaxCharacters) or 6), 1, 32)
+		if not isFast then
+			local count = 0
+			for _ in pairs(Chams.Records) do count += 1 end
+			if count >= maxChars then return end
+		end
 
 		local rec = {
-			Character = character, Model = model, Parts = {}, Count = 0,
+			Character = character, Model = nil, Highlight = nil, Parts = {}, Count = 0,
 			Connections = {}, Player = player, IsLocal = (player == LocalPlayer),
 			Root = character:FindFirstChild("HumanoidRootPart"), Visible = true,
 		}
 		Chams.Records[player] = rec
-
-		for _, d in ipairs(character:GetDescendants()) do
-			addChamsPart(rec, d)
-		end
 
 		table.insert(rec.Connections, character.ChildAdded:Connect(function(item)
 			if item.Name == "HumanoidRootPart" and item:IsA("BasePart") then
 				rec.Root = item
 			end
 		end))
+
+		if isFast then
+			local hl = Instance.new("Highlight")
+			hl.Name = player.Name .. "_ChamsHL"
+			hl.Adornee = character
+			hl.DepthMode = (s.ChamsAlwaysOnTop ~= false) and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
+			hl.FillColor = s.ChamsColor
+			hl.OutlineColor = s.ChamsColor
+			hl.FillTransparency = math.clamp(tonumber(s.ChamsTransparency) or 0.18, 0, 1)
+			hl.OutlineTransparency = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.15, 0, 1)
+			hl.Enabled = (player == LocalPlayer) and (s.SelfChams == true) or (s.Chams == true)
+			hl.Parent = Chams.Gui
+			rec.Highlight = hl
+			return
+		end
+
+		if not Chams.World then return end
+		local model = Instance.new("Model")
+		model.Name = player.Name .. "_Chams"
+		model.Parent = Chams.World
+		rec.Model = model
+
+		for _, d in ipairs(character:GetDescendants()) do
+			addChamsPart(rec, d)
+		end
+
 		table.insert(rec.Connections, character.DescendantAdded:Connect(function(item)
 			addChamsPart(rec, item)
 		end))
@@ -5611,7 +5637,13 @@ return function(Lib)
 		local texId = Chams.ActiveTexture
 		local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
 		local texTrans = math.clamp(tonumber(s.ChamsTextureTransparency) or 0.12, 0, 1)
+		local outTrans = math.clamp(tonumber(s.ChamsOutlineTransparency) or 0.15, 0, 1)
 		for _, rec in pairs(Chams.Records) do
+			if rec.Highlight then
+				rec.Highlight.FillColor = tint
+				rec.Highlight.OutlineColor = tint
+				rec.Highlight.OutlineTransparency = outTrans
+			end
 			for _, entry in pairs(rec.Parts) do
 				entry.Copy.Color = tint
 				for _, tex in ipairs(entry.Textures) do
@@ -5665,17 +5697,25 @@ return function(Lib)
 		local vpSize = cam and cam.ViewportSize
 		if not active or not cam or vpSize.X <= 0 or vpSize.Y <= 0 then
 			if vp.Visible then vp.Visible = false end
+			for _, rec in pairs(Chams.Records) do
+				if rec.Highlight and rec.Highlight.Enabled then rec.Highlight.Enabled = false end
+			end
 			return
 		end
 
-		local resScale = math.clamp(tonumber(s.ChamsResolution) or 0.7, 0.35, 1)
-		if resScale ~= Chams.LastResScale then
+		local isFast = (s.ChamsMode or "Fast") == "Fast"
+		if isFast and vp.Visible then
+			vp.Visible = false
+		end
+
+		local resScale = math.clamp(tonumber(s.ChamsResolution) or 0.5, 0.35, 1)
+		if not isFast and resScale ~= Chams.LastResScale then
 			Chams.LastResScale = resScale
 			vp.Size = UDim2.fromScale(resScale, resScale)
 			if Chams.UIScale then Chams.UIScale.Scale = 1 / resScale end
 		end
 
-		local structKey = tostring(s.SelfChams) .. "|" .. tostring(s.TeamCheck) .. "|"
+		local structKey = tostring(s.ChamsMode or "Fast") .. "|" .. tostring(s.SelfChams) .. "|" .. tostring(s.TeamCheck) .. "|"
 			.. tostring(s.ChamsAccessories) .. "|" .. tostring(s.ChamsSkipHandsAndFeet) .. "|"
 			.. tostring(s.ChamsTextureHandsAndFeet) .. "|" .. tostring(s.ChamsLimbSideFacesOnly) .. "|"
 			.. tostring(s.ChamsMaxCharacters) .. "|" .. tostring(s.ChamsMaxParts)
@@ -5684,10 +5724,12 @@ return function(Lib)
 			rebuildAllChams()
 		end
 
-		local presetName = s.ChamsPreset or "Violet Plasma"
-		if presetName ~= Chams.LastPreset then
-			Chams.LastPreset = presetName
-			loadChamsPresetTexture(presetName)
+		if not isFast then
+			local presetName = s.ChamsPreset or "Violet Plasma"
+			if presetName ~= Chams.LastPreset then
+				Chams.LastPreset = presetName
+				loadChamsPresetTexture(presetName)
+			end
 		end
 
 		if s.ChamsColor ~= Chams.LastColor or s.ChamsTextureStuds ~= Chams.LastStuds or s.ChamsTextureTransparency ~= Chams.LastTexTrans then
@@ -5731,17 +5773,22 @@ return function(Lib)
 			myRoot = nil
 		end
 		local myPos = myRoot and myRoot.Position
-		local maxDist = tonumber(s.MaxDistance) or 2000
+		local maxDist = tonumber(s.ChamsMaxDistance)
+		if maxDist == nil then maxDist = 150 end
 		local farDist = tonumber(s.ChamsFarStagger) or 65
 		local cullFrustum = s.ChamsFrustumCull ~= false
 		local marginX, marginY = vpSize.X * 0.06, vpSize.Y * 0.08
-		local hasScroll = scrollSpeed ~= 0 and (tonumber(s.ChamsTextureTransparency) or 0.12) < 0.99
+		local hasScroll = (s.ChamsScroll ~= false) and scrollSpeed ~= 0 and (tonumber(s.ChamsTextureTransparency) or 0.12) < 0.99
 		local frameTick = Chams.FrameTick
 		local alwaysOnTop = s.ChamsAlwaysOnTop ~= false
 		local restoreOccluded = not Chams.LastAlwaysOnTop and alwaysOnTop
+		local depthChanged = Chams.LastAlwaysOnTop ~= alwaysOnTop
 		Chams.LastAlwaysOnTop = alwaysOnTop
 		local camPos = cam.CFrame.Position
 		local localChar = LocalPlayer and LocalPlayer.Character
+		local bodyTrans = math.clamp(tonumber(s.ChamsTransparency) or 0.18, 0, 1)
+		local targetTrans = math.clamp(bodyTrans + pulse, 0, 1)
+		local targetDepth = alwaysOnTop and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
 
 		local recIdx = 0
 		local anyInView = false
@@ -5753,6 +5800,7 @@ return function(Lib)
 				if rec.Visible then
 					rec.Visible = false
 					if rec.Model then rec.Model.Parent = nil end
+					if rec.Highlight then rec.Highlight.Enabled = false end
 				end
 				continue
 			end
@@ -5770,12 +5818,21 @@ return function(Lib)
 				if visible ~= rec.Visible then
 					rec.Visible = visible
 					if rec.Model then rec.Model.Parent = visible and Chams.World or nil end
+					if rec.Highlight then rec.Highlight.Enabled = visible end
 				end
 			elseif not rec.Visible then
 				rec.Visible = true
 				if rec.Model then rec.Model.Parent = Chams.World end
+				if rec.Highlight then rec.Highlight.Enabled = true end
 			end
 			if not rec.Visible then continue end
+
+			if rec.Highlight then
+				if not rec.Highlight.Enabled then rec.Highlight.Enabled = true end
+				if depthChanged then rec.Highlight.DepthMode = targetDepth end
+				if updateTex then rec.Highlight.FillTransparency = targetTrans end
+				continue
+			end
 
 			if cullFrustum and root and (not dist or dist > 16) then
 				local vpPos = cam:WorldToViewportPoint(root.Position)
@@ -5838,30 +5895,30 @@ return function(Lib)
 			end
 		end
 
-		if anyInView ~= vp.Visible then vp.Visible = anyInView end
-		if anyInView then
-			local camCF = cam:GetRenderCFrame()
-			if camCF ~= Chams.LastCamCF then
-				Chams.Camera.CFrame = camCF
-				Chams.LastCamCF = camCF
-			end
-			local fov = cam.FieldOfView
-			if fov ~= Chams.LastFov then
-				Chams.Camera.FieldOfView = fov
-				Chams.LastFov = fov
-			end
-			if updateTex then
-				local bodyTrans = math.clamp(tonumber(s.ChamsTransparency) or 0.18, 0, 1)
-				local imgT = math.clamp(bodyTrans + pulse, 0, 1)
-				if not Chams.LastImageTrans or math.abs(imgT - Chams.LastImageTrans) > 0.002 then
-					vp.ImageTransparency = imgT
-					Chams.LastImageTrans = imgT
+		if not isFast then
+			if anyInView ~= vp.Visible then vp.Visible = anyInView end
+			if anyInView then
+				local camCF = cam:GetRenderCFrame()
+				if camCF ~= Chams.LastCamCF then
+					Chams.Camera.CFrame = camCF
+					Chams.LastCamCF = camCF
+				end
+				local fov = cam.FieldOfView
+				if fov ~= Chams.LastFov then
+					Chams.Camera.FieldOfView = fov
+					Chams.LastFov = fov
+				end
+				if updateTex then
+					if not Chams.LastImageTrans or math.abs(targetTrans - Chams.LastImageTrans) > 0.002 then
+						vp.ImageTransparency = targetTrans
+						Chams.LastImageTrans = targetTrans
+					end
 				end
 			end
-		end
 
-		if #Chams.MoveParts > 0 then
-			Chams.World:BulkMoveTo(Chams.MoveParts, Chams.MoveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+			if #Chams.MoveParts > 0 then
+				Chams.World:BulkMoveTo(Chams.MoveParts, Chams.MoveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+			end
 		end
 	end
 
@@ -6074,7 +6131,7 @@ return function(Lib)
 
 			local chamsGui = C("ScreenGui", {
 				Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true,
-				ZIndexBehavior = Enum.ZIndexBehavior.Global, DisplayOrder = 2147483647,
+				ZIndexBehavior = Enum.ZIndexBehavior.Global, DisplayOrder = 40,
 				Enabled = true, Parent = Lib.ScreenGui.Parent,
 			})
 			pcall(function()

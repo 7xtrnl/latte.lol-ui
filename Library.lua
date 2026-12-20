@@ -3746,7 +3746,6 @@ return function(Lib)
   self.Maid:Give(root)
   self.Visible, self.Disabled, self.Collapsed = true, false, false
   if opts.Collapsible ~= false then
-	   self.Chevron = U.Text({ Text = "▾", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10 - I, 0, 1), Size = UDim2.fromOffset(14, 25), TextXAlignment = Enum.TextXAlignment.Right, Parent = root }, "DimText")
 	   local hit = C("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 27), Parent = root })
    hit.Activated:Connect(function() if not self.Disabled then self:SetCollapsed(not self.Collapsed) end end)
   end
@@ -3759,7 +3758,6 @@ return function(Lib)
   self.Holder.Visible = not self.Collapsed
   self.Root.AutomaticSize = self.Collapsed and Enum.AutomaticSize.None or Enum.AutomaticSize.Y
 	  self.Root.Size = UDim2.new(1, 0, 0, self.Collapsed and 27 or 0)
-  if self.Chevron then self.Chevron.Text = self.Collapsed and "▸" or "▾" end
   return self
  end
  function Section:SetVisible(v) self.Visible = v == true; self.Root.Visible = self.Visible and not self._depHidden; return self end
@@ -5663,7 +5661,10 @@ return function(Lib)
 			end
 		end
 
-		local hidden = source.Transparency >= 1 or (rec.IsLocal and source.LocalTransparencyModifier >= 1)
+		local hidden = source.Transparency >= 1
+		if rec.IsLocal and source.LocalTransparencyModifier >= 1 then
+			hidden = true
+		end
 		local entry = {
 			Source = source, Copy = copy, Textures = textures,
 			LastCFrame = source.CFrame, Hidden = hidden, Occluded = false, Conns = {},
@@ -5702,11 +5703,14 @@ return function(Lib)
 		if player == LocalPlayer and not s.SelfChams then return end
 		if not isChamsEnemy(player, s) then return end
 
+		local isLocal = (player == LocalPlayer)
 		local isFast = (s.ChamsMode or "Textured") == "Fast"
 		local maxChars = math.clamp(math.floor(tonumber(s.ChamsMaxCharacters) or 6), 1, 32)
-		if not isFast then
+		if not isFast and not isLocal then
 			local count = 0
-			for _ in pairs(Chams.Records) do count += 1 end
+			for p in pairs(Chams.Records) do
+				if p ~= LocalPlayer then count += 1 end
+			end
 			if count >= maxChars then return end
 		end
 
@@ -5773,10 +5777,16 @@ return function(Lib)
 		if list then disconnectList(list); Chams.PlayerConns[player] = nil end
 	end
 
-	local function rebuildAllChams()
+		local function rebuildAllChams()
+		if LocalPlayer then
+			removeChamsCharacter(LocalPlayer)
+			if LocalPlayer.Character then trackChamsCharacter(LocalPlayer, LocalPlayer.Character) end
+		end
 		for _, p in ipairs(Players:GetPlayers()) do
-			removeChamsCharacter(p)
-			if p.Character then trackChamsCharacter(p, p.Character) end
+			if p ~= LocalPlayer then
+				removeChamsCharacter(p)
+				if p.Character then trackChamsCharacter(p, p.Character) end
+			end
 		end
 		Chams.LastCamCF = nil
 		Chams.LastFov = nil
@@ -5951,7 +5961,14 @@ return function(Lib)
 		table.clear(Chams.MoveCFrames)
 
 		for _, rec in pairs(Chams.Records) do
-			if not rec.IsLocal and not s.Chams then
+			if rec.IsLocal and not s.SelfChams then
+				if rec.Visible then
+					rec.Visible = false
+					if rec.Model then rec.Model.Parent = nil end
+					if rec.Highlight then rec.Highlight.Enabled = false end
+				end
+				continue
+			elseif not rec.IsLocal and not s.Chams then
 				if rec.Visible then
 					rec.Visible = false
 					if rec.Model then rec.Model.Parent = nil end
@@ -6533,14 +6550,41 @@ return function(Lib)
 		local model, chamsModel, center, front, distance, modelSize
 		local modelParts, chamsParts, chamsTextures = {}, {}, {}
 		local angle, rotating, clock, zoom = 0, false, 0, 1
-		local lastFooterVersion, lastPreviewPreset, lastPreviewTexClock = -1, nil, 0
+		local lastFooterVersion, lastPreviewPreset, lastPreviewMode, lastPreviewTexClock = -1, nil, nil, 0
 
 		local function updateChamsPreview(s, forceSync)
-			local chamsOn = s.Chams == true and chamsModel ~= nil
+			local chamsOn = (s.Chams == true or s.SelfChams == true) and chamsModel ~= nil
 			chamsViewport.Visible = chamsOn
 			if not chamsOn then return end
+			local mode = s.ChamsMode or "Textured"
+			local isFast = (mode == "Fast")
+			if mode ~= lastPreviewMode then
+				lastPreviewMode = mode
+				forceSync = true
+			end
 			if not forceSync and (clock - lastPreviewTexClock) < (1 / 30) then return end
 			lastPreviewTexClock = clock
+
+			local bodyTrans = math.clamp(tonumber(s.ChamsTransparency) or 0.18, 0, 1)
+			local pulseSpeed = tonumber(s.ChamsPulseSpeed) or 1.35
+			local pulseAmt = tonumber(s.ChamsPulseAmount) or 0.055
+			local pulse = math.sin(clock * pulseSpeed * math.pi * 2) * pulseAmt
+			chamsViewport.ImageColor3 = WHITE
+			chamsViewport.ImageTransparency = math.clamp(bodyTrans + pulse, 0, 1)
+
+			if isFast then
+				if forceSync then
+					for _, part in ipairs(chamsParts) do
+						part.Color = s.ChamsColor
+						part.Material = Enum.Material.SmoothPlastic
+					end
+					for _, tex in ipairs(chamsTextures) do
+						tex.Transparency = 1
+					end
+				end
+				return
+			end
+
 			local presetName = s.ChamsPreset or "Violet Plasma"
 			local preset = CHAMS_PRESETS[presetName]
 			local texId = (preset and chamsAssetCache[preset.Url]) or Chams.ActiveTexture or ""
@@ -6549,7 +6593,7 @@ return function(Lib)
 				if texId == "" and preset then
 					task.spawn(function()
 						local resolved = resolveChamsTexture(presetName)
-						if not self.Destroyed and resolved ~= "" then
+						if not self.Destroyed and resolved ~= "" and (ESP.Settings.ChamsMode or "Textured") ~= "Fast" then
 							for _, tex in ipairs(chamsTextures) do tex.Texture = resolved end
 						end
 					end)
@@ -6557,16 +6601,14 @@ return function(Lib)
 			end
 			local studs = math.clamp(tonumber(s.ChamsTextureStuds) or 1.5, 0.25, 10)
 			local texTrans = math.clamp(tonumber(s.ChamsTextureTransparency) or 0.12, 0, 1)
-			local bodyTrans = math.clamp(tonumber(s.ChamsTransparency) or 0.18, 0, 1)
-			local pulseSpeed = tonumber(s.ChamsPulseSpeed) or 1.35
-			local pulseAmt = tonumber(s.ChamsPulseAmount) or 0.055
-			local pulse = math.sin(clock * pulseSpeed * math.pi * 2) * pulseAmt
-			chamsViewport.ImageColor3 = WHITE
-			chamsViewport.ImageTransparency = math.clamp(bodyTrans + pulse, 0, 1)
-			local scrollSpeed = tonumber(s.ChamsScrollSpeed) or 0.65
+			local scrollOn = s.ChamsScroll ~= false
+			local scrollSpeed = scrollOn and (tonumber(s.ChamsScrollSpeed) or 0.65) or 0
 			local scroll = (clock * scrollSpeed) % studs
 			if forceSync then
-				for _, part in ipairs(chamsParts) do part.Color = s.ChamsColor end
+				for _, part in ipairs(chamsParts) do
+					part.Color = s.ChamsColor
+					part.Material = Enum.Material.SmoothPlastic
+				end
 				for _, tex in ipairs(chamsTextures) do
 					if texId ~= "" then tex.Texture = texId end
 					tex.StudsPerTileU = studs
@@ -6574,9 +6616,11 @@ return function(Lib)
 					tex.Transparency = texTrans
 				end
 			end
-			for _, tex in ipairs(chamsTextures) do
-				tex.OffsetStudsU = scroll
-				tex.OffsetStudsV = -scroll
+			if scrollOn and scrollSpeed ~= 0 then
+				for _, tex in ipairs(chamsTextures) do
+					tex.OffsetStudsU = scroll
+					tex.OffsetStudsV = -scroll
+				end
 			end
 		end
 

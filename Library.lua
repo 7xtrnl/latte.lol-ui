@@ -157,6 +157,20 @@ return function(Lib)
 		return c
 	end
 
+	--- Optional inner 1px outline ring for the classic double-border look (Border outer -> 1px gap -> Outline inner).
+	--- Follows Lib.Theme.DoubleBorder live.
+	function Utility.DoubleBorder(parent, maxRadius, zIndex)
+		local ring = Create("Frame", {
+			Name = "InnerBorder", BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2),
+			ZIndex = zIndex or 5, Parent = parent,
+		})
+		Utility.Corner(ring, maxRadius)
+		local stroke = Utility.Stroke(ring, "Outline")
+		Lib:Themed(ring, { Visible = function(t) return t.DoubleBorder ~= false end })
+		return ring, stroke
+	end
+
 	--- Renders a pixel-art matrix (array of strings) with a palette into a Frame.
 		function Utility.PixelArt(rows, palette, pixel, parent, zIndex)
 		pixel = pixel or 2
@@ -416,6 +430,7 @@ return function(Lib)
 		GradientShift = 0.08,                   -- hue offset of that second colour (-0.5 .. 0.5)
 		OutlineAnimation = "Rotate",            -- "None" | "Rotate" | "Sweep" | "Pulse"
 		OutlineSpeed = 0.35,                    -- cycles per second
+		DoubleBorder = true,                    -- classic double border (Border outer + inner Outline) on window shell & overlay widgets
 		CustomCursor = true,
 		CursorScale = 2,
 	}
@@ -532,6 +547,7 @@ return function(Lib)
 				GradientShift = Lib.Theme.GradientShift,
 				OutlineAnimation = Lib.Theme.OutlineAnimation,
 				OutlineSpeed = Lib.Theme.OutlineSpeed,
+				DoubleBorder = Lib.Theme.DoubleBorder,
 				TextSize = Lib.Theme.TextSize,
 				CustomCursor = Lib.Theme.CustomCursor,
 				CursorScale = Lib.Theme.CursorScale,
@@ -3950,11 +3966,12 @@ return function(Lib)
   local w = math.min(size.X.Offset > 0 and size.X.Offset or 580, screen.X - 12); local h = math.min(size.Y.Offset > 0 and size.Y.Offset or 440, screen.Y - 12)
   self.FullSize = UDim2.fromOffset(math.max(200, w), math.max(180, h))
   self.Root = C("Frame", { Name = U.RandomName(), Active = true, ClipsDescendants = true, Visible = self.Visible, Size = self.FullSize, Position = UDim2.fromOffset(math.max(6, (screen.X - w) / 2), math.max(6, (screen.Y - h) / 2)), Parent = Lib.ScreenGui })
-  self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background", BackgroundTransparency = "WindowTransparency" }); U.Stroke(self.Root, "Border"); U.Corner(self.Root)
+  self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background", BackgroundTransparency = "WindowTransparency" }); local rootStroke = U.Stroke(self.Root, "Border"); Lib:Themed(rootStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.Corner(self.Root)
   -- Inner 1px outline ring. A gradient on its stroke carries the outline animation.
   do
    local WHITE = Color3.new(1, 1, 1)
    local ring = C("Frame", { Name = "Outline", BackgroundTransparency = 1, Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ZIndex = 20, Parent = self.Root }); U.Corner(ring)
+   Lib:Themed(ring, { Visible = function(t) return t.DoubleBorder ~= false or (t.OutlineAnimation or "None") ~= "None" end })
    local stroke = U.Stroke(ring, "Outline")
    Lib:Themed(stroke, { Color = function(t) return (t.OutlineAnimation or "None") ~= "None" and WHITE or t.Outline end })
    local gradient = C("UIGradient", { Enabled = false, Parent = stroke })
@@ -4358,7 +4375,7 @@ return function(Lib)
  function Widget.new(title, opts)
   opts = opts or {}; local self = setmetatable({ Maid = U.Maid.new(), Changed = Lib.Signal.new(), Visible = opts.Visible ~= false, Title = title }, Widget)
   self.Root = C("Frame", { Size = opts.Size or UDim2.fromOffset(230, 120), Position = opts.Position or UDim2.fromOffset(12, 12), Visible = self.Visible, Active = true, Parent = Lib.WidgetGui })
-  self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background" }); U.Stroke(self.Root, "Outline"); U.Shade(self.Root, 0.1)
+  self.Maid:Give(self.Root); Lib:Themed(self.Root, { BackgroundColor3 = "Background" }); local wStroke = U.Stroke(self.Root, "Border"); Lib:Themed(wStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.DoubleBorder(self.Root, nil, 5); U.Shade(self.Root, 0.1)
   local accent = C("Frame", { Size = UDim2.new(1, 0, 0, 1), Parent = self.Root }); Lib:Themed(accent, { BackgroundColor3 = "Accent" }); self.AccentLine = accent
   self.AccentGradient = U.Gradient(accent, 0, true)
   self.HeaderLine = C("Frame", { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 1), Parent = self.Root }); Lib:Themed(self.HeaderLine, { BackgroundColor3 = "Outline" })
@@ -4733,7 +4750,7 @@ return function(Lib)
 
   local overlay = maid:Give(C("TextButton", { Name = "Dialog", Text = "", Modal = true, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = Z, Parent = Lib.TooltipGui }))
   local panel = C("Frame", { Active = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 10), Size = UDim2.fromOffset(W, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = Z + 1, Parent = overlay })
-  Lib:Themed(panel, { BackgroundColor3 = "Main" }); U.Stroke(panel, "Outline"); U.Corner(panel, 6)
+  Lib:Themed(panel, { BackgroundColor3 = "Main" }); local dStroke = U.Stroke(panel, "Border"); Lib:Themed(dStroke, { Color = function(t) return t.DoubleBorder ~= false and t.Border or t.Outline end }); U.Corner(panel, 6); U.DoubleBorder(panel, 6, Z + 4)
   local top = C("Frame", { Size = UDim2.new(1, 0, 0, 2), ZIndex = Z + 3, Parent = panel }); Lib:Themed(top, { BackgroundColor3 = "Accent" }); U.Gradient(top, 0, true)
   local content = C("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = Z + 2, Parent = panel })
   U.Padding(content, 16, 14, 14, 14); U.List(content, 10)
@@ -6911,6 +6928,7 @@ return function(Lib)
   section:AddSlider({ Text = "Rainbow speed", Min = 0.05, Max = 1, Default = Lib.Theme.RainbowSpeed, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ RainbowSpeed = v }) end })
   section:AddToggle({ Text = "Accent gradients", Default = Lib.Theme.Gradients ~= false, Callback = function(v) Lib:SetTheme({ Gradients = v }) end })
   section:AddSlider({ Text = "Gradient hue shift", Min = -0.5, Max = 0.5, Default = Lib.Theme.GradientShift, Rounding = 2, Increment = 0.01, Callback = function(v) Lib:SetTheme({ GradientShift = v }) end })
+  section:AddToggle({ Text = "Double border", Default = Lib.Theme.DoubleBorder ~= false, Callback = function(v) Lib:SetTheme({ DoubleBorder = v }) end })
   section:AddDropdown({ Text = "Outline animation", Values = { "None", "Rotate", "Sweep", "Pulse" }, Default = Lib.Theme.OutlineAnimation or "None", Callback = function(v) Lib:SetTheme({ OutlineAnimation = v }) end })
   section:AddSlider({ Text = "Outline speed", Min = 0.05, Max = 2, Default = Lib.Theme.OutlineSpeed, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ OutlineSpeed = v }) end })
   section:AddDropdown({ Text = "Background pattern", Values = { "None", "Dots", "Grid", "Scanlines", "Checkers" }, Default = Lib.Theme.BackgroundPattern, Callback = function(v) Lib:SetTheme({ BackgroundPattern = v }) end })

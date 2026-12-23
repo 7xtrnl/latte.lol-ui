@@ -11,6 +11,8 @@ return function(Lib)
 	local CoreGui = game:GetService("CoreGui")
 	local UserInputService = game:GetService("UserInputService")
 	local HttpService = game:GetService("HttpService")
+	local SoundService = game:GetService("SoundService")
+	local RunService = game:GetService("RunService")
 
 	local Utility = {}
 
@@ -81,6 +83,10 @@ return function(Lib)
 		if inst:IsA("TextButton") or inst:IsA("TextBox") then
 			if props == nil or props.Text == nil then inst.Text = "" end
 		end
+		if inst:IsA("GuiButton") then
+			inst.Activated:Connect(function() Utility.PlayUiSound("Click") end)
+			inst.MouseEnter:Connect(function() Utility.PlayUiSound("Hover", inst) end)
+		end
 		-- 1px black text shadow. Follows TextTransparency so fades never leave a ghost outline.
 		if (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox"))
 			and Lib.Theme and Lib.Theme.TextShadow ~= false
@@ -96,6 +102,83 @@ return function(Lib)
 		return inst
 	end
 	local Create = Utility.Create
+
+	--- Plays a UI blip. `kind` is "Click" or "Hover". Hover is throttled per instance.
+	--- Live-togged by Theme.UiSounds / Theme.UiSoundVolume; sounds live in SoundService.
+	local uiSoundFolder, uiSoundLast = nil, setmetatable({}, { __mode = "k" })
+	function Utility.PlayUiSound(kind, inst)
+		if Lib.Unloaded or not Lib.Theme or Lib.Theme.UiSounds == false then return end
+		if kind == "Hover" and inst then
+			local now = os.clock()
+			if now - (uiSoundLast[inst] or 0) < 0.09 then return end
+			uiSoundLast[inst] = now
+		end
+		if not uiSoundFolder or not uiSoundFolder.Parent then
+			if uiSoundFolder then uiSoundFolder:Destroy() end
+			uiSoundFolder = Create("Folder", { Name = "LatteSounds" })
+			for _, d in ipairs({
+				{ "Click", "rbxasset://sounds/button.wav" },
+				{ "Hover", "rbxasset://sounds/electronicpingshort.wav" },
+			}) do
+				Create("Sound", { Name = d[1], SoundId = d[2], Volume = 0.5, Parent = uiSoundFolder })
+			end
+			if Lib.Maid then Lib.Maid:Give(uiSoundFolder) end
+			uiSoundFolder.Parent = SoundService
+		end
+		local s = uiSoundFolder:FindFirstChild(kind)
+		if not s then return end
+		s.Volume = math.clamp(tonumber(Lib.Theme.UiSoundVolume) or 0.5, 0, 1) * 0.6 * (kind == "Hover" and 0.5 or 1)
+		s.TimePosition = 0
+		s:Play()
+	end
+
+	--- Animated accent sheen for interactive faces that already carry a UIGradient
+	--- (e.g. button backgrounds). On hover the gradient becomes an accent-tinted band
+	--- that slides along its axis; on leave the original gradient is restored.
+	--- Live-togged by Theme.AnimatedHover. Returns the sheen state or nil.
+	local hoverSheens, sheenTicker = {}, false
+	local function sheenTick(dt)
+		if not next(hoverSheens) then return end
+		for inst, st in pairs(hoverSheens) do
+			if st.Hovered and st.Inst.Parent then
+				st.Phase += dt * 1.4
+				st.Gradient.Offset = Vector2.new(0, math.sin(st.Phase * math.pi) * 0.45)
+			elseif not st.Inst.Parent then
+				hoverSheens[inst] = nil
+			end
+		end
+	end
+	function Utility.HoverSheen(inst)
+		local g = inst:FindFirstChildOfClass("UIGradient")
+		if not g then return nil end
+		if not sheenTicker then
+			sheenTicker = true
+			RunService.RenderStepped:Connect(sheenTick)
+		end
+		local st = { Inst = inst, Gradient = g, Hovered = false, Phase = math.random() * 6.28 }
+		local baseColor, baseOffset = g.Color, g.Offset
+		hoverSheens[inst] = st
+		inst.MouseEnter:Connect(function()
+			if Lib.Theme.AnimatedHover == false then return end
+			st.Hovered = true
+			local t = Lib.Theme
+			local accent = Utility.ScopedAccent(inst) or t.Accent
+			local a2 = Utility.Accent2(t, accent)
+			local lo = Color3.new(0.55, 0.55, 0.55)
+			local hi = accent:Lerp(Color3.new(1, 1, 1), 0.45):Lerp(a2, 0.2)
+			st.Gradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, lo),
+				ColorSequenceKeypoint.new(0.5, hi),
+				ColorSequenceKeypoint.new(1, lo),
+			})
+		end)
+		inst.MouseLeave:Connect(function()
+			st.Hovered = false
+			g.Color, g.Offset = baseColor, baseOffset
+		end)
+		inst.Destroying:Connect(function() hoverSheens[inst] = nil end)
+		return st
+	end
 
 	--- 1px UIStroke helper. `offset` (px) pushes the stroke outward via BorderOffset.
 	function Utility.Stroke(parent, token, thickness, offset)
@@ -299,15 +382,29 @@ return function(Lib)
 
 	local WHITE = Color3.new(1, 1, 1)
 	--- The colour accent surfaces fade towards, as a multiplier (white = no gradient).
-	function Utility.GradientTint(t)
+	--- Accent colour scoped to a subtree: nearest ancestor (or self) carrying the
+	--- "LatteAccent" attribute wins over the global theme accent. Used by gradients.
+	function Utility.ScopedAccent(inst)
+		local node = inst
+		for _ = 1, 14 do
+			if not node then return nil end
+			local ok, v = pcall(function() return node:GetAttribute("LatteAccent") end)
+			if ok and typeof(v) == "Color3" then return v end
+			node = node.Parent
+		end
+		return nil
+	end
+
+	function Utility.GradientTint(t, accent)
 		if t.Gradients == false then return WHITE end
-		local h, s = t.Accent:ToHSV()
+		accent = accent or t.Accent
+		local h, s = accent:ToHSV()
 		return Color3.fromHSV((h + (tonumber(t.GradientShift) or 0.08)) % 1, math.min(0.6, s * 0.9), 0.78)
 	end
 
 	--- Second accent colour (the far end of the accent gradient).
-	function Utility.Accent2(t)
-		local a, k = t.Accent, Utility.GradientTint(t)
+	function Utility.Accent2(t, accent)
+		local a, k = accent or t.Accent, Utility.GradientTint(t, accent)
 		return Color3.new(a.R * k.R, a.G * k.G, a.B * k.B)
 	end
 
@@ -317,7 +414,8 @@ return function(Lib)
 		local g = Create("UIGradient", { Rotation = rotation or 0, Parent = inst })
 		Lib:Themed(g, {
 			Color = function(t)
-				local k = Utility.GradientTint(t)
+				local accent = Utility.ScopedAccent(inst) or t.Accent
+				local k = Utility.GradientTint(t, accent)
 				if mirror then
 					return ColorSequence.new({ ColorSequenceKeypoint.new(0, k), ColorSequenceKeypoint.new(0.5, WHITE), ColorSequenceKeypoint.new(1, k) })
 				end
@@ -436,6 +534,12 @@ return function(Lib)
 		DoubleBorder = true,                    -- classic double border (Border outer + inner Outline) on window shell & overlay widgets
 		CustomCursor = true,
 		CursorScale = 2,
+		UiSounds = true,                        -- click/hover blips on buttons
+		UiSoundVolume = 0.5,                    -- 0..1 master volume for UI sounds
+		AnimatedHover = true,                   -- animated accent sheen on button hover
+		Backdrop = true,                        -- dim + blur behind the main window
+		BackdropTransparency = 0.45,            -- dim layer opacity (0 = none, 1 = black)
+		BackdropBlur = 18,                      -- Lighting blur size while a window is open (0 = off)
 	}
 
 	Theme.Presets = {
@@ -469,6 +573,29 @@ return function(Lib)
 		return Theme.Presets[name]
 	end
 
+	--- Overrides the accent colour for one subtree (an element root and its descendants).
+	--- `color` is a Color3 or a theme token name. String "Accent" theme bindings are
+	--- rewritten to the colour; gradients pick it up via the LatteAccent attribute.
+	function Lib:OverrideAccent(root, color)
+		if typeof(color) ~= "Color3" then color = Lib.Theme[color] end
+		if typeof(color) ~= "Color3" or not root then return end
+		pcall(function() root:SetAttribute("LatteAccent", color) end)
+		local registry = Theme.Registry
+		local function apply(inst)
+			local entry = registry[inst]
+			if entry then
+				for prop, token in pairs(entry) do
+					if token == "Accent" then
+						entry[prop] = color
+						pcall(function() inst[prop] = color end)
+					end
+				end
+			end
+		end
+		apply(root)
+		for _, d in ipairs(root:GetDescendants()) do apply(d) end
+	end
+
 	Theme.Current = table.clone(Theme.Defaults)
 	-- Lib.Theme is the live token table; everything reads from it.
 	Lib.Theme = Theme.Current
@@ -480,6 +607,7 @@ return function(Lib)
 
 	local function resolve(token)
 		if type(token) == "function" then return token(Lib.Theme) end
+		if typeof(token) == "Color3" then return token end
 		return Lib.Theme[token]
 	end
 
@@ -556,6 +684,12 @@ return function(Lib)
 				CursorScale = Lib.Theme.CursorScale,
 				Font = Lib.Theme.Font,
 				FontFace = Lib.Theme.FontFace,
+				UiSounds = Lib.Theme.UiSounds,
+				UiSoundVolume = Lib.Theme.UiSoundVolume,
+				AnimatedHover = Lib.Theme.AnimatedHover,
+				Backdrop = Lib.Theme.Backdrop,
+				BackdropTransparency = Lib.Theme.BackdropTransparency,
+				BackdropBlur = Lib.Theme.BackdropBlur,
 			}
 			for k, v in pairs(Theme.Defaults) do Lib.Theme[k] = v end
 			for k, v in pairs(keep) do Lib.Theme[k] = v end
@@ -1267,6 +1401,12 @@ return function(Lib)
 				end
 			end)
 		end
+		-- Per-element accent override: applies after the subclass finishes building children.
+		if opts.Accent ~= nil then
+			task.defer(function()
+				if not self.Destroyed then Lib:OverrideAccent(self.Root, opts.Accent) end
+			end)
+		end
 		return self
 	end
 
@@ -1859,6 +1999,7 @@ return function(Lib)
 		Lib:Themed(b, { BackgroundColor3 = "Element" })
 		local stroke = Utility.Stroke(b, "Border")
 		Create("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)), Parent = b })
+		Utility.HoverSheen(b)
 		local label = Utility.Text({
 			Text = opts.Text or "Button", TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.fromScale(1, 1), Parent = b,
@@ -1915,7 +2056,7 @@ return function(Lib)
 	--- Also accepts AddButton(text, callback).
 	function Container:AddButton(a, b)
 		local opts = type(a) == "table" and a or { Text = a, Callback = b }
-		local self = Element.new(Button, self, nil, { Height = heights[opts.Size or "Large"] or 20, Risky = opts.Risky, Tooltip = opts.Tooltip, DependsOn = opts.DependsOn, Keywords = opts.Keywords })
+		local self = Element.new(Button, self, nil, { Height = heights[opts.Size or "Large"] or 20, Risky = opts.Risky, Tooltip = opts.Tooltip, DependsOn = opts.DependsOn, Keywords = opts.Keywords, Accent = opts.Accent })
 		self.Faces = {}
 		table.insert(self.Faces, makeFace(self.Root, opts, self))
 		self.Label = self.Faces[1].Label
@@ -3804,11 +3945,11 @@ return function(Lib)
 	  self.TabBar = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10 + I, 27), Size = UDim2.new(1, -20 - I * 2, 0, 22), Parent = self.Root })
   U.List(self.TabBar, 6, Enum.FillDirection.Horizontal)
 	  self.Pages = C("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 49), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = self.Root })
-  function self:AddTab(name)
+  function self:AddTab(name, icon)
    local holder = C("Frame", { Visible = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = self.Pages })
 	   U.Padding(holder, 8 + I, 10 + I, 10 + I, 10 + I); U.List(holder, 8)
    local tab = Container.new(holder, self.Window); tab.Root = holder
-   tab.Button = U.Text({ Text = tostring(name), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22), Parent = self.TabBar }, "DimText", "TextButton"); U.Padding(tab.Button, 0, 6)
+   tab.Button = U.Text({ Text = (icon and tostring(icon) .. "  " or "") .. tostring(name), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22), Parent = self.TabBar }, "DimText", "TextButton"); U.Padding(tab.Button, 0, 6)
    function tab:Select()
     for _, other in ipairs(self.Owner.MiniTabs) do other.Holder.Visible = other == self; Lib:Themed(other.Button, { TextColor3 = other == self and "Accent" or "DimText" }) end
     self.Owner.ActiveTab = self; return self
@@ -3878,7 +4019,7 @@ return function(Lib)
  --- Constructs a page attached to a window or another page.
  function Tab.new(owner, name, opts)
   opts = opts or {}
-  local self = setmetatable({ Owner = owner, Window = owner.Window or owner, Name = tostring(name), Sections = {}, Tabs = {}, _sectionOrder = 0, Maid = U.Maid.new(), Changed = Lib.Signal.new() }, Tab)
+  local self = setmetatable({ Owner = owner, Window = owner.Window or owner, Name = tostring(name), Icon = opts.Icon, Sections = {}, Tabs = {}, _sectionOrder = 0, Maid = U.Maid.new(), Changed = Lib.Signal.new() }, Tab)
   self.Root = C("Frame", { Visible = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = owner.PageHolder }); self.Maid:Give(self.Root)
   local vertical = owner.TabStyle == "Vertical"
 	  self.Button = U.Text({ Text = (opts.Icon and tostring(opts.Icon) .. "  " or "") .. self.Name, Size = vertical and UDim2.new(1, 0, 0, 28) or UDim2.fromOffset(0, 28), AutomaticSize = vertical and Enum.AutomaticSize.None or Enum.AutomaticSize.X, Parent = owner.TabBar }, "DimText", "TextButton")
@@ -3910,6 +4051,7 @@ return function(Lib)
  Tab.AddTabbox = Tab.AddTabbedSection
  --- Adds nested horizontal or vertical subtabs. Create subtabs before adding sections to this parent.
  function Tab:AddSubtab(name, opts)
+  if type(opts) == "string" then opts = { Icon = opts } end
   opts = opts or {}
   if not self.TabBar then
    assert(#self.Sections == 0, "add sections to subtabs, not their parent")
@@ -3929,7 +4071,7 @@ return function(Lib)
   for _, section in ipairs(self.Sections) do section:SetDisabled(self.Disabled) end
   return self
  end
- function Tab:SetText(t) self.Name = tostring(t); self.Button.Text = self.Name; return self end
+ function Tab:SetText(t) self.Name = tostring(t); self.Button.Text = (self.Icon and tostring(self.Icon) .. "  " or "") .. self.Name; return self end
  function Tab:Set(v) if v then self:Select() end; return self end
  function Tab:Get() return self.Owner.ActiveTab == self end
  function Tab:OnChanged(fn) return self.Changed:Connect(fn) end
@@ -3947,7 +4089,38 @@ __factories["Windows/Window"] = function()
 
 return function(Lib)
  local U, C, UIS = Lib.Utility, Lib.Utility.Create, game:GetService("UserInputService")
+ local Lighting = game:GetService("Lighting")
  local Window = {}; Window.__index = Window
+
+ -- Shared backdrop: one dim layer + one Lighting blur, refcounted across windows.
+ local backdropUsers, dimFrame, blurEffect = 0, nil, nil
+ local function backdropApply()
+  local t = Lib.Theme
+  local on = backdropUsers > 0 and t.Backdrop ~= false
+  if on and (not dimFrame or not dimFrame.Parent) then
+   if dimFrame then dimFrame:Destroy() end
+   dimFrame = C("Frame", { Name = "BackdropDim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = 0, Parent = Lib.BackdropGui })
+   Lib.Maid:Give(dimFrame)
+  end
+  if dimFrame then
+   dimFrame.Visible = on
+   Lib:Themed(dimFrame, { BackgroundTransparency = function(th) return 1 - math.clamp(tonumber(th.BackdropTransparency) or 0.45, 0, 1) end })
+  end
+  local size = on and math.clamp(tonumber(t.BackdropBlur) or 0, 0, 64) or 0
+  if size > 0 then
+   if not blurEffect or not blurEffect.Parent then blurEffect = C("BlurEffect", { Size = 0, Parent = Lighting }) end
+   Lib.Tween(blurEffect, { Size = size })
+  elseif blurEffect then
+   local e = blurEffect; blurEffect = nil
+   Lib.Tween(e, { Size = 0 })
+   task.delay(0.5, function() if e.Parent then e:Destroy() end end)
+  end
+ end
+ local function backdropSet(on)
+  backdropUsers = math.max(0, backdropUsers + (on and 1 or -1))
+  backdropApply()
+ end
+ Lib.Maid:Give(Lib.ThemeModule.Changed:Connect(backdropApply))
 	 -- 14x12 pixel cup (interior cols 3..11, exact center col 7 -> symmetric 5px heart)
 	 local cup = {
 	  "    s   s     ",
@@ -3968,6 +4141,7 @@ return function(Lib)
   assert(not self.Unloaded, "library is unloaded"); opts = opts or {}
   local self = setmetatable({ Window = nil, Tabs = {}, Maid = U.Maid.new(), Changed = Lib.Signal.new(), Visible = opts.Visible ~= false, TabStyle = opts.TabStyle or "Horizontal", Keybind = Lib.Input.NormalizeKey(opts.Keybind or Enum.KeyCode.RightShift), Title = opts.Title or "latte.lol" }, Window)
   self.Window = self
+  self._backdropEnabled = opts.Backdrop ~= false
   local screen = U.ScreenSize(); local size = opts.Size or UDim2.fromOffset(580, 440)
   local w = math.min(size.X.Offset > 0 and size.X.Offset or 580, screen.X - 12); local h = math.min(size.Y.Offset > 0 and size.Y.Offset or 440, screen.Y - 12)
   self.FullSize = UDim2.fromOffset(math.max(200, w), math.max(180, h))
@@ -4131,9 +4305,21 @@ return function(Lib)
    Lib:Themed(b, { BackgroundColor3 = "Background" }); U.Stroke(b); self.Maid:Give(b); self.Maid:Give(b.Activated:Connect(function() self:SetVisible(not self.Visible) end))
   end
   if opts.Search ~= false then self:_buildSearch(opts) end
-  table.insert(Lib.Windows, self); Lib:RefreshMouse(); return self
+  table.insert(Lib.Windows, self); self:_updateBackdrop(); Lib:RefreshMouse()
+  if Lib.WindowCreated then Lib.WindowCreated:Fire(self) end
+  return self
  end
- function Window:AddTab(name, opts) return Lib.Tab.new(self, name, opts) end
+ function Window:AddTab(name, opts)
+  if type(opts) == "string" then opts = { Icon = opts } end
+  return Lib.Tab.new(self, name, opts)
+ end
+ --- Keeps the shared dim/blur backdrop in sync with visibility, minimise state and opts.Backdrop.
+ function Window:_updateBackdrop()
+  local want = self.Visible == true and not self.Minimized and self._backdropEnabled ~= false
+  if want == (self._backdropHeld == true) then return end
+  self._backdropHeld = want
+  backdropSet(want)
+ end
  function Window:SetVisible(v)
   if self.Destroyed then return self end
   v = v == true
@@ -4147,14 +4333,14 @@ return function(Lib)
    self._visibilityTween = Lib.Tween(self.Root, { Size = UDim2.new(self.Root.Size.X.Scale, self.Root.Size.X.Offset, 0, 0) }, 1.4)
    if self._visibilityTween then self.Maid:Give(self._visibilityTween.Completed:Connect(function() if not self.Visible and not self.Destroyed then self.Root.Visible = false end end)) else self.Root.Visible = false end
   end
-  self.Changed:Fire(self.Visible); Lib:RefreshMouse(); return self
+  self.Changed:Fire(self.Visible); self:_updateBackdrop(); Lib:RefreshMouse(); return self
  end
  function Window:Minimize(v)
   v = v == true; if self.Minimized == v then return self end
   if v then self.FullSize = self.Root.Size end; self.Minimized = v
   if self._hideSearch then self._hideSearch() end
   self.TabBar.Visible, self.PageHolder.Visible, self.Footer.Visible = not v, not v, not v
-  Lib.Tween(self.Root, { Size = v and UDim2.new(self.FullSize.X.Scale, self.FullSize.X.Offset, 0, 32) or self.FullSize }); return self
+  Lib.Tween(self.Root, { Size = v and UDim2.new(self.FullSize.X.Scale, self.FullSize.X.Offset, 0, 32) or self.FullSize }); self:_updateBackdrop(); return self
  end
  ---------------------------------------------------------------- search
  local SEARCH_SKIP = { Label = true, Divider = true, Spacer = true, EspPreview = true }
@@ -4368,6 +4554,7 @@ return function(Lib)
   if self.Destroyed then return end; self.Destroyed = true; Lib.Popup.CloseAll(); Lib.Input.Sink(self, false)
   for _, tab in ipairs(table.clone(self.Tabs)) do tab:Destroy() end
   local i = table.find(Lib.Windows, self); if i then table.remove(Lib.Windows, i) end
+  if self._backdropHeld then self._backdropHeld = false; backdropSet(false) end
   self.Changed:Destroy(); self.Maid:Clean(); Lib:RefreshMouse()
  end
  return Window
@@ -4603,6 +4790,119 @@ return function(Lib)
   self.Maid:Give(stop)
   self.Maid:Give(Lib.ThemeModule.Changed:Connect(function() dirty = true end))
   render(); self:_visibility(); Lib.Watermark = self; return self
+ end
+ return true
+end
+
+end
+__factories["Windows/Performance"] = function()
+
+--[[ latte.lol · Performance Widget
+	Draggable overlay widget with live FPS / ping / memory readouts, a scrolling FPS
+	graph and a minimize button. Built on the shared Widget shell (double border etc.).
+	Lib:CreatePerformanceWidget({ Title = "performance", Size = UDim2.fromOffset(220, 150),
+	  Position, Visible, UpdateRate = 0.25, GraphSamples = 48, GraphHeight = 34 }) ]]
+return function(Lib)
+ local RunService, Players = game:GetService("RunService"), game:GetService("Players")
+ local U, C = Lib.Utility, Lib.Utility.Create
+
+ local function readPing()
+  local ping
+  pcall(function() ping = game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() end)
+  if type(ping) ~= "number" then pcall(function() ping = Players.LocalPlayer:GetNetworkPing() * 2000 end) end
+  return math.floor((tonumber(ping) or 0) + 0.5)
+ end
+
+ --- Creates the performance overlay. Returns the widget; stats live in widget.Stats.
+ function Lib:CreatePerformanceWidget(opts)
+  opts = opts or {}
+  if Lib.PerformanceWidget and not Lib.PerformanceWidget.Destroyed then Lib.PerformanceWidget:Destroy() end
+  opts.Size = opts.Size or UDim2.fromOffset(220, 152)
+  local self = Lib.Widget.new(opts.Title or "performance", opts)
+  local I = Lib.Inset or 0
+  self.Minimized = opts.Minimized == true
+
+  -- minimize / restore button in the header's right edge
+  local minBtn = U.Text({ Text = self.Minimized and "+" or "–", Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -21 - I, 0, 4), ZIndex = 6, Parent = self.Root, TextXAlignment = Enum.TextXAlignment.Center }, "DimText", "TextButton")
+  self.Maid:Give(minBtn)
+  self.Header.Size = UDim2.new(1, -46 - I * 2, 1, -1)
+  self._fullSize = self.Root.Size
+  function self:Minimize(v)
+   v = v == true; if self.Minimized == v then return self end
+   self.Minimized = v
+   minBtn.Text = v and "+" or "–"
+   self.Holder.Visible = not v
+   if v then self._fullSize = self.Root.Size; self.Root.Size = UDim2.new(self.Root.Size.X.Scale, self.Root.Size.X.Offset, 0, 30)
+   else self.Root.Size = self._fullSize end
+   return self
+  end
+  minBtn.Activated:Connect(function() if not self.Disabled then self:Minimize(not self.Minimized) end end)
+
+  U.List(self.Holder, 4)
+  local function row(label, order)
+   local r = C("Frame", { Size = UDim2.new(1, 0, 0, 15), LayoutOrder = order, Parent = self.Holder })
+   U.Text({ Text = label, Size = UDim2.new(0.5, 0, 1, 0), Parent = r }, "DimText")
+   return U.Text({ Text = "—", Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = r }, "Text")
+  end
+  local fpsLabel = row("fps", 1)
+  local pingLabel = row("ping", 2)
+  local memLabel = row("memory", 3)
+
+  -- scrolling FPS graph
+  local graphH = tonumber(opts.GraphHeight) or 34
+  local graph = C("Frame", { Size = UDim2.new(1, 0, 0, graphH), LayoutOrder = 4, ClipsDescendants = true, Parent = self.Holder })
+  Lib:Themed(graph, { BackgroundColor3 = "Element" }); U.Stroke(graph, "Border"); U.Corner(graph, 3)
+  local samples = math.clamp(math.floor(tonumber(opts.GraphSamples) or 48), 8, 240)
+  local cols = {}
+  for i = 1, samples do
+   local col = C("Frame", { Size = UDim2.fromOffset(0, 1), BackgroundTransparency = 0.25, Parent = graph })
+   Lib:Themed(col, { BackgroundColor3 = "Accent" })
+   cols[i] = col
+  end
+  local hist = {}
+
+  local stats = { FPS = 0, Ping = 0, Memory = 0 }
+  self.Stats = stats
+  local rate = math.clamp(tonumber(opts.UpdateRate) or 0.25, 0.05, 5)
+
+  local function paint()
+   Lib:Themed(fpsLabel, { TextColor3 = stats.FPS < 30 and "Error" or stats.FPS < 50 and "Warning" or "Text" })
+   fpsLabel.Text = stats.FPS .. " fps"
+   Lib:Themed(pingLabel, { TextColor3 = stats.Ping > 200 and "Error" or stats.Ping > 120 and "Warning" or "Text" })
+   pingLabel.Text = stats.Ping .. " ms"
+   memLabel.Text = string.format("%.0f mb", stats.Memory)
+   table.insert(hist, 1, stats.FPS)
+   if #hist > samples then table.remove(hist) end
+   local w = math.max(2, graph.AbsoluteSize.X / samples)
+   local maxV = tonumber(opts.GraphMax) or 0
+   for _, v in ipairs(hist) do if v > maxV then maxV = v end end
+   maxV = math.max(maxV, 30)
+   for i, col in ipairs(cols) do
+    local h = math.clamp((hist[i] or 0) / maxV, 0, 1) * graphH
+    h = math.max(1, h)
+    col.Size = UDim2.fromOffset(math.max(1, w - 1), h)
+    col.Position = UDim2.fromOffset((i - 1) * w, graphH - h)
+   end
+  end
+
+  local connection
+  function self:_visibility()
+   if connection then connection:Disconnect(); connection = nil end
+   if not self.Visible or self.Destroyed then return end
+   local elapsed, frames = 0, 0
+   connection = RunService.RenderStepped:Connect(function(dt)
+    elapsed += dt; frames += 1
+    if elapsed >= rate then
+     stats.FPS = math.floor(frames / elapsed + 0.5); frames, elapsed = 0, 0
+     stats.Ping = readPing(); stats.Memory = collectgarbage("count") / 1024
+     paint()
+    end
+   end)
+  end
+  function self:_destroy() if connection then connection:Disconnect(); connection = nil end; if Lib.PerformanceWidget == self then Lib.PerformanceWidget = nil end end
+  self.Holder.Visible = not self.Minimized
+  paint(); self:_visibility(); Lib.PerformanceWidget = self
+  return self
  end
  return true
 end
@@ -6925,13 +7225,44 @@ return function(Lib)
  function Lib:CreateThemeSection(tab, side)
   local section = tab:AddSection("Appearance", side or "Right")
   local names = {}; for name in pairs(Lib.ThemeModule.Presets) do table.insert(names, name) end; table.sort(names)
-  section:AddDropdown({ Text = "Theme", Values = names, Default = Lib.ThemeName, Searchable = true, Callback = function(name) Lib:SetTheme(name) end })
+  local themeDrop = section:AddDropdown({ Text = "Theme", Values = names, Default = Lib.ThemeName, Searchable = true, Callback = function(name) Lib:SetTheme(name) end })
   section:AddDropdown({ Text = "Font", Values = Lib.ThemeModule.CustomFontNames, Default = Lib.FontName or Lib.DefaultFont or "Default (Code)", Searchable = true, IgnoreConfig = true, Callback = function(name) if name ~= Lib.FontName then Lib:SetCustomFont(name) end end })
   local pickers = {}
   for _, token in ipairs({ "Accent", "Background", "Main", "SectionBackground", "Outline", "Text" }) do
    pickers[token] = section:AddColorPicker({ Text = token, Default = Lib.Theme[token], Callback = function(color) Lib:SetTheme({ [token] = color }) end })
   end
   section.Maid:Give(Lib.ThemeModule.Changed:Connect(function(theme) for token, picker in pairs(pickers) do picker:Set(theme[token], true) end end))
+  -- custom themes: save the current palette under a name, it joins the dropdown
+  local themeName = section:AddInput({ Text = "Theme name", Placeholder = "my theme", Finished = true, IgnoreConfig = true })
+  local function themeValues()
+   local out = {}; for name in pairs(Lib.ThemeModule.Presets) do table.insert(out, name) end; table.sort(out); return out
+  end
+  section:AddButton({ Text = "Save theme", Callback = function()
+   local name = tostring(themeName:Get() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+   if name == "" then Lib:Notify("enter a theme name first", 2, "warning"); return end
+   local tokens = {}
+   for _, k in ipairs({ "Accent", "Background", "Main", "SectionBackground", "Element", "ElementHover", "Outline", "Border", "Text", "DimText", "Risky", "Success", "Warning", "Error" }) do tokens[k] = Lib.Theme[k] end
+   Lib:RegisterTheme(name, tokens)
+   Lib._customThemes = Lib._customThemes or {}; if not table.find(Lib._customThemes, name) then table.insert(Lib._customThemes, name) end
+   themeDrop:SetValues(themeValues()); Lib:SetTheme(name)
+   Lib:Notify("theme '" .. name .. "' saved", 2, "success")
+  end }):AddButton({ Text = "Random theme", Callback = function()
+   local list = themeValues(); if #list == 0 then return end
+   Lib:SetTheme(list[math.random(#list)])
+  end }):AddButton({ Text = "Delete theme", DoubleClick = true, Callback = function()
+   local name = themeDrop:Get()
+   if name and Lib._customThemes and table.find(Lib._customThemes, name) then
+    Lib.ThemeModule.Presets[name] = nil
+    table.remove(Lib._customThemes, table.find(Lib._customThemes, name))
+    themeDrop:SetValues(themeValues()); Lib:Notify("theme '" .. name .. "' deleted", 2, "success")
+   else Lib:Notify("only themes saved here can be deleted", 2, "warning") end
+  end })
+  section:AddToggle({ Text = "UI sounds", Default = Lib.Theme.UiSounds ~= false, Callback = function(v) Lib:SetTheme({ UiSounds = v }) end })
+  section:AddSlider({ Text = "Sound volume", Min = 0, Max = 1, Default = Lib.Theme.UiSoundVolume, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ UiSoundVolume = v }) end })
+  section:AddToggle({ Text = "Animated hover", Default = Lib.Theme.AnimatedHover ~= false, Callback = function(v) Lib:SetTheme({ AnimatedHover = v }) end })
+  section:AddToggle({ Text = "Backdrop blur", Default = Lib.Theme.Backdrop ~= false, Callback = function(v) Lib:SetTheme({ Backdrop = v }) end })
+  section:AddSlider({ Text = "Backdrop darkness", Min = 0, Max = 0.8, Default = Lib.Theme.BackdropTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ BackdropTransparency = v }) end })
+  section:AddSlider({ Text = "Blur strength", Min = 0, Max = 48, Default = Lib.Theme.BackdropBlur, Rounding = 0, Increment = 2, Suffix = "px", Callback = function(v) Lib:SetTheme({ BackdropBlur = v }) end })
   section:AddToggle({ Text = "Rainbow accent", Default = Lib.Theme.RainbowAccent, Callback = function(v) Lib:SetTheme({ RainbowAccent = v }) end })
   section:AddSlider({ Text = "Rainbow speed", Min = 0.05, Max = 1, Default = Lib.Theme.RainbowSpeed, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ RainbowSpeed = v }) end })
   section:AddToggle({ Text = "Accent gradients", Default = Lib.Theme.Gradients ~= false, Callback = function(v) Lib:SetTheme({ Gradients = v }) end })
@@ -7667,6 +7998,50 @@ return function(Lib)
 end
 
 end
+__factories["Core/Addons"] = function()
+
+--[[ latte.lol · Addons
+	Lets other scripts inject their own UI into latte.lol windows.
+	Lib:RegisterAddon("name", function(Lib) ... end) runs immediately; hook
+	Lib.WindowCreated to decorate every window (existing ones are in Lib.Windows).
+	Example:
+	  Lib:RegisterAddon("my tab", function(Lib)
+	   	local function setup(win)
+	   		local tab = win:AddTab("mine", { Icon = "⚙" })
+	   		tab:AddSection("stuff", "Left"):AddToggle("my_flag", { Text = "thing" })
+	   	end
+	   	Lib.WindowCreated:Connect(setup)
+	   	for _, win in ipairs(Lib.Windows) do setup(win) end
+	  end) ]]
+return function(Lib)
+ Lib.Addons = Lib.Addons or {}
+ Lib.WindowCreated = Lib.WindowCreated or Lib.Signal.new()
+
+ --- Registers an addon. `init` is called immediately with the library; returns the addon record.
+ function Lib:RegisterAddon(name, init)
+  assert(type(name) == "string" and name ~= "" and type(init) == "function", "RegisterAddon(name, function(Lib) ... end)")
+  local addon = { Name = name, Init = init }
+  table.insert(Lib.Addons, addon)
+  Lib.Utility.SafeCall(init, Lib)
+  return addon
+ end
+
+ --- Removes an addon record (number index or the record returned by RegisterAddon).
+ --- Note: already-created UI is not torn down automatically.
+ function Lib:UnregisterAddon(addon)
+  local i = type(addon) == "number" and addon or table.find(Lib.Addons, addon)
+  if i then table.remove(Lib.Addons, i) end
+ end
+
+ --- Calls fn(window) for every live window.
+ function Lib:ForEachWindow(fn)
+  for _, w in ipairs(table.clone(Lib.Windows)) do Lib.Utility.SafeCall(fn, w) end
+ end
+
+ return true
+end
+
+end
 -- latte.lol entry point. Factories are evaluated in explicit dependency order.
 -- In Studio put this directory in a ModuleScript named latte, with child ModuleScripts/folders.
 local factories = {
@@ -7675,7 +8050,7 @@ local factories = {
  "Components/Dropdown", "Components/Textbox", "Components/Label", "Components/Keybind",
  "Components/ColorPicker", "Components/Segmented", "Components/Stepper", "Components/List", "Components/Image", "Components/Progress", "Components/Loader",
  "Windows/Section", "Windows/Tab", "Windows/Window", "Windows/Widgets", "Windows/Console",
- "Windows/Watermark", "Windows/KeybindList", "Windows/Notifications", "Windows/Dialog", "Windows/Playerlist", "Windows/Visuals", "Windows/Presets", "Windows/Intro", "Windows/Hud",
+ "Windows/Watermark", "Windows/Performance", "Windows/KeybindList", "Windows/Notifications", "Windows/Dialog", "Windows/Playerlist", "Windows/Visuals", "Windows/Presets", "Windows/Intro", "Windows/Hud", "Core/Addons",
 }
 local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()
@@ -7691,6 +8066,7 @@ local function gui(order)
  Lib.Maid:Give(screen); return screen
 end
 Lib.ScreenGui, Lib.PopupGui, Lib.TooltipGui, Lib.WidgetGui = gui(100), gui(200), gui(300), gui(150)
+Lib.BackdropGui = gui(50) -- dim layer behind every window (DisplayOrder below ScreenGui)
 -- Popup input overlays stay above widgets; tooltip remains above both.
 for i = 6, #factories do local name = factories[i]; local result = resolve(name)(Lib); if name == "Config" then Lib.Config = result end end
 local UIS, RunService = game:GetService("UserInputService"), game:GetService("RunService")

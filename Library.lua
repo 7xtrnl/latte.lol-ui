@@ -1152,6 +1152,250 @@ return function(Lib)
 end
 
 end
+__factories["Sound"] = function()
+
+--[[ latte.lol · Sound
+	Downloads, caches and plays UI sound effects from 7xtrnl/latte.lol-ui.
+	Uses getcustomasset / getsynasset with WAV header validation and flat-file fallback.
+	Controlled by Lib.SoundsEnabled and Lib.SoundVolume (0..1). ]]
+return function(Lib)
+	local SoundService = game:GetService("SoundService")
+
+	local Sound = {}
+	local BASE_URL = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/latte.lol%20UI-Sounds/"
+	local FILES = {
+		"button_arm", "button_click",
+		"color_close", "color_open", "color_tick",
+		"context_close", "context_open", "context_select",
+		"dialog_cancel", "dialog_confirm", "dialog_open",
+		"dropdown_close", "dropdown_open", "dropdown_select",
+		"esp_arrange_off", "esp_arrange_on", "esp_swap",
+		"input_clear", "input_commit", "input_focus",
+		"keybind_accept", "keybind_cancel", "keybind_listen", "keybind_reject",
+		"list_deselect", "list_select",
+		"mini_tab_switch",
+		"notification_error", "notification_info", "notification_success", "notification_warning",
+		"section_collapse", "section_expand",
+		"segmented_select",
+		"slider_commit", "slider_tick",
+		"stepper_minus", "stepper_plus",
+		"swatch_select",
+		"tab_switch",
+		"toggle_off", "toggle_on",
+		"window_close", "window_open",
+	}
+
+	local VALID = {}
+	for _, name in ipairs(FILES) do VALID[name] = true end
+
+	local assetCache = {}
+	local loading = {}
+	local lastPlayed = {}
+	local activeSounds = {}
+	local soundFolder
+
+	if Lib.SoundsEnabled == nil then Lib.SoundsEnabled = true end
+	if Lib.SoundVolume == nil then Lib.SoundVolume = 0.45 end
+	Lib.SoundBaseUrl = Lib.SoundBaseUrl or BASE_URL
+
+	local function getAssetFn()
+		return (type(getcustomasset) == "function" and getcustomasset)
+			or (type(getsynasset) == "function" and getsynasset)
+			or nil
+	end
+
+	local function getSoundFolder()
+		if soundFolder and soundFolder.Parent then return soundFolder end
+		local ok, f = pcall(function()
+			local existing = SoundService:FindFirstChild("latte_ui_sounds")
+			if existing then return existing end
+			local folder = Instance.new("Folder")
+			folder.Name = "latte_ui_sounds"
+			folder.Parent = SoundService
+			return folder
+		end)
+		if ok and f then soundFolder = f; return f end
+		return Lib.ScreenGui
+	end
+
+	local function isValidWav(data)
+		return type(data) == "string" and #data >= 44 and data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WAVE"
+	end
+
+	local function downloadWav(name)
+		local url = (Lib.SoundBaseUrl or BASE_URL) .. name .. ".wav"
+		local req = (type(request) == "function" and request)
+			or (type(http_request) == "function" and http_request)
+			or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+			or (type(http) == "table" and type(http.request) == "function" and http.request)
+			or nil
+		local ways = {
+			function() return game:HttpGet(url) end,
+			function() local r = req and req({ Url = url, Method = "GET" }); return r and r.Body end,
+			function() return game:HttpGet(url, true) end,
+		}
+		for attempt = 1, 2 do
+			for _, way in ipairs(ways) do
+				local ok, body = pcall(way)
+				if ok and isValidWav(body) then return body end
+			end
+			if attempt == 1 then task.wait(0.25) end
+		end
+		return nil
+	end
+
+	local function loadAsset(name)
+		if assetCache[name] then return assetCache[name] end
+		if assetCache[name] == false then return nil end
+		local getAsset = getAssetFn()
+		if not getAsset or type(writefile) ~= "function" then
+			assetCache[name] = false
+			return nil
+		end
+		local layouts = {
+			{ dir = "latte-ui/sounds", file = "latte-ui/sounds/" .. name .. ".wav" },
+			{ file = "latteui_snd_" .. name .. ".wav" },
+		}
+		local data
+		for _, layout in ipairs(layouts) do
+			local ok, id = pcall(function()
+				if layout.dir and isfolder and makefolder then
+					if not isfolder("latte-ui") then makefolder("latte-ui") end
+					if not isfolder(layout.dir) then makefolder(layout.dir) end
+				end
+				local cached = false
+				if type(isfile) == "function" and type(readfile) == "function" then
+					local okr, have = pcall(function()
+						if isfile(layout.file) then return readfile(layout.file) end
+					end)
+					if okr and isValidWav(have) then cached = true end
+				end
+				if not cached then
+					data = data or downloadWav(name)
+					if not data then error("download failed") end
+					writefile(layout.file, data)
+				end
+				local res = getAsset(layout.file)
+				if type(res) ~= "string" or #res == 0 then error("empty asset id") end
+				return res
+			end)
+			if ok and id then
+				assetCache[name] = id
+				return id
+			end
+		end
+		return nil
+	end
+
+	--- Ensures a sound asset is cached and returns its custom asset ID (or nil).
+	function Sound.Load(name)
+		if not VALID[name] then return nil end
+		if assetCache[name] then return assetCache[name] end
+		if assetCache[name] == false then return nil end
+		return loadAsset(name)
+	end
+
+	--- Plays a named UI sound asynchronously. opts = { Volume = number?, Pitch = number?, Cooldown = number? }
+	function Sound.Play(name, opts)
+		if Lib.Unloaded or Lib.SoundsEnabled == false then return end
+		if type(name) ~= "string" or not VALID[name] then return end
+		opts = opts or {}
+		local now = os.clock()
+		local cooldown = opts.Cooldown or 0
+		if cooldown > 0 and lastPlayed[name] and (now - lastPlayed[name]) < cooldown then
+			return
+		end
+		lastPlayed[name] = now
+
+		local id = assetCache[name]
+		if id == false then return end
+		if not id then
+			if not loading[name] then
+				loading[name] = true
+				task.spawn(function()
+					local loaded = loadAsset(name)
+					loading[name] = nil
+					if loaded and not Lib.Unloaded and Lib.SoundsEnabled ~= false then
+						Sound.Play(name, { Volume = opts.Volume, Pitch = opts.Pitch })
+					end
+				end)
+			end
+			return
+		end
+
+		pcall(function()
+			local vol = math.clamp((tonumber(Lib.SoundVolume) or 0.45) * (tonumber(opts.Volume) or 1), 0, 2)
+			if vol <= 0 then return end
+			local inst = Instance.new("Sound")
+			inst.Name = "latte_" .. name
+			inst.SoundId = id
+			inst.Volume = vol
+			inst.PlaybackSpeed = tonumber(opts.Pitch) or 1
+			inst.Parent = getSoundFolder()
+			activeSounds[inst] = true
+			local cleaned = false
+			local function cleanup()
+				if cleaned then return end
+				cleaned = true
+				activeSounds[inst] = nil
+				pcall(function() inst:Destroy() end)
+			end
+			inst.Ended:Connect(cleanup)
+			inst:Play()
+			task.delay(3, cleanup)
+		end)
+	end
+
+	--- Preloads all 44 UI sound WAV files in the background.
+	function Sound.Preload(opts)
+		opts = opts or {}
+		if not getAssetFn() or type(writefile) ~= "function" then return false end
+		local queue = table.clone(FILES)
+		local workers = math.clamp(tonumber(opts.Workers) or 6, 1, 12)
+		local idx = 0
+		for _ = 1, workers do
+			task.spawn(function()
+				while not Lib.Unloaded do
+					idx += 1
+					local name = queue[idx]
+					if not name then break end
+					if not assetCache[name] then
+						loadAsset(name)
+					end
+				end
+			end)
+		end
+		return true
+	end
+
+	function Sound.Cleanup()
+		for inst in pairs(activeSounds) do
+			pcall(function() inst:Stop(); inst:Destroy() end)
+		end
+		table.clear(activeSounds)
+		if soundFolder and soundFolder.Parent then
+			pcall(function() soundFolder:Destroy() end)
+			soundFolder = nil
+		end
+	end
+
+	Sound.Files = FILES
+	Lib.PlaySound = function(_, name, opts) return Sound.Play(name, opts) end
+	Lib.SetSoundsEnabled = function(self, on)
+		self.SoundsEnabled = on == true
+		return self
+	end
+	Lib.SetSoundVolume = function(self, v)
+		self.SoundVolume = math.clamp(tonumber(v) or 0.45, 0, 1)
+		return self
+	end
+	Lib.PreloadSounds = function(_, opts) return Sound.Preload(opts) end
+	Lib.Maid:Give(Sound.Cleanup)
+
+	return Sound
+end
+
+end
 __factories["Config"] = function()
 
 --[[ latte.lol · Config
@@ -1806,6 +2050,10 @@ return function(Lib)
 	function ContextMenu.Show(items, target, width)
 		if menu then menu:Destroy() end
 		menu = Popup.new({ Width = width or 110, Padding = 3 })
+		local picked = false
+		menu.Closed:Connect(function()
+			if not picked then Lib:PlaySound("context_close") end
+		end)
 		Utility.List(menu.Content, 0)
 		for i, item in ipairs(items) do
 			local b = Create("TextButton", {
@@ -1816,11 +2064,14 @@ return function(Lib)
 			b.MouseEnter:Connect(function() Tween(label, { Position = UDim2.fromOffset(9, 0) }) end)
 			b.MouseLeave:Connect(function() Tween(label, { Position = UDim2.fromOffset(6, 0) }) end)
 			b.Activated:Connect(function()
+				picked = true
+				Lib:PlaySound("context_select")
 				menu:Close()
 				Utility.SafeCall(item.Callback)
 			end)
 		end
 		menu:Open(target or Utility.MousePos())
+		Lib:PlaySound("context_open")
 		return menu
 	end
 	Lib.ContextMenu = ContextMenu
@@ -1945,6 +2196,7 @@ return function(Lib)
 		Lib.Tween(self.Fill, { BackgroundTransparency = v and 0 or 1 })
 		self:_commit(v, silent)
 		self:_refreshText()
+		if not silent then Lib:PlaySound(v and "toggle_on" or "toggle_off") end
 	end
 
 	return Toggle
@@ -1995,12 +2247,14 @@ return function(Lib)
 				armed = true
 				label.Text = "are you sure?"
 				Lib:Themed(label, { TextColor3 = "Risky" })
+				Lib:PlaySound("button_arm")
 				task.delay(2, function()
 					if armed then armed = false label.Text = face.Text Lib:Themed(label, { TextColor3 = "Text" }) end
 				end)
 				return
 			end
 			if armed then armed = false label.Text = face.Text Lib:Themed(label, { TextColor3 = "Text" }) end
+			Lib:PlaySound("button_click")
 			Utility.SafeCall(face.Callback)
 			owner.Changed:Fire()
 		end)
@@ -2171,7 +2425,9 @@ return function(Lib)
 				end
 			end
 			apply(input.Position.X)
-			Lib.Input.BeginDrag(input, function(move) apply(move.Position.X) end, nil, "slider")
+			Lib.Input.BeginDrag(input, function(move) apply(move.Position.X) end, function()
+				Lib:PlaySound("slider_commit")
+			end, "slider")
 		end)
 
 		-- mouse wheel fine adjust (one step per notch; hold Shift for 10 steps)
@@ -2191,10 +2447,10 @@ return function(Lib)
 			local text = self.Input.Text
 			if self.IsRange then
 				local lo, hi = text:match("([%-%d%.]+)%s*[%-,%s]%s*([%-%d%.]+)")
-				if lo and hi then self:Set({ Min = tonumber(lo), Max = tonumber(hi) }) end
+				if lo and hi then self:Set({ Min = tonumber(lo), Max = tonumber(hi) }); Lib:PlaySound("slider_commit") end
 			else
 				local n = tonumber((text:gsub("[^%-%d%.]", "")))
-				if n then self:Set(n) end
+				if n then self:Set(n); Lib:PlaySound("slider_commit") end
 			end
 		end)
 
@@ -2254,6 +2510,7 @@ return function(Lib)
 			if self.Value == v then return end
 			self:_commit(v, silent)
 		end
+		if not silent then Lib:PlaySound("slider_tick", { Cooldown = 0.045 }) end
 		self:_render(instant)
 	end
 
@@ -2371,6 +2628,7 @@ return function(Lib)
 		self.Popup.Closed:Connect(function()
 			Lib:ThemedTween(self.Arrow, { TextColor3 = "DimText" })
 			self.Arrow.Text = "+"
+			Lib:PlaySound("dropdown_close")
 		end)
 
 		self.Box.Activated:Connect(function()
@@ -2379,6 +2637,7 @@ return function(Lib)
 			if self.Popup.IsOpen then self.Popup:Close() return end
 			self:Refresh()
 			self.Popup:Open(self.Box)
+			Lib:PlaySound("dropdown_open")
 			self.Arrow.Text = "-"
 			Lib:ThemedTween(self.Arrow, { TextColor3 = "Accent" })
 			if self.Search then self.Search:CaptureFocus() end
@@ -2461,6 +2720,7 @@ return function(Lib)
 	end
 
 	function Dropdown:_pick(v)
+		Lib:PlaySound("dropdown_select")
 		if self.Multi then
 			local nv = table.clone(self.Value)
 			nv[v] = (not nv[v]) or nil
@@ -2586,9 +2846,9 @@ return function(Lib)
 			})
 			Lib:Themed(x, { TextColor3 = "DimText", FontFace = "FontFace" })
 			Element.Hover(x, "TextColor3", "DimText", "Accent")
-			x.Activated:Connect(function() if not self.Disabled then self.Box.Text = "" self:Set("") end end)
+			x.Activated:Connect(function() if not self.Disabled then self.Box.Text = "" self:Set(""); Lib:PlaySound("input_clear") end end)
 		end
-		self.Box.Focused:Connect(function() Lib:ThemedTween(stroke, { Color = "Accent" }) end)
+		self.Box.Focused:Connect(function() Lib:ThemedTween(stroke, { Color = "Accent" }); Lib:PlaySound("input_focus") end)
 		local maxLen = opts.MaxLength
 		self.Box:GetPropertyChangedSignal("Text"):Connect(function()
 			local t = self.Box.Text
@@ -2601,6 +2861,7 @@ return function(Lib)
 		end)
 		self.Box.FocusLost:Connect(function(enter)
 			Lib:ThemedTween(stroke, { Color = "Border" })
+			if enter then Lib:PlaySound("input_commit") end
 			if self.Finished and enter then self:Set(self.Box.Text) end
 			if self.Finished and not enter then self.Box.Text = self.Value or "" end
 		end)
@@ -2933,6 +3194,7 @@ return function(Lib)
 
 	function Keybind:_reject()
 		self._flash = true
+		Lib:PlaySound("keybind_reject")
 		self:_render()
 		task.delay(0.45, function()
 			self._flash = nil
@@ -2947,6 +3209,7 @@ return function(Lib)
 		Lib.Popup.CloseAll()
 		self.Listening = true
 		Lib.ListeningKeybind = self
+		Lib:PlaySound("keybind_listen")
 		local token = {}
 		local conns = {}
 		self._listenToken, self._listenConns = token, conns
@@ -2957,6 +3220,7 @@ return function(Lib)
 			if self._listenToken ~= token then return end
 			self:_stopListening(true)
 			if viaClick then self._swallowClick = true end
+			Lib:PlaySound(key == nil and "keybind_cancel" or "keybind_accept")
 			-- release the global lock one step later so this key press can't trigger any bind
 			task.defer(function()
 				if Lib.ListeningKeybind == self and not self.Listening then Lib.ListeningKeybind = nil end
@@ -3254,9 +3518,14 @@ return function(Lib)
 			end)
 		end
 
+		P.Closed:Connect(function()
+			Lib:PlaySound("color_close")
+		end)
 		self.Swatch.Activated:Connect(function()
 			if self.Disabled then return end
+			local wasOpen = P.IsOpen
 			P:Toggle(self.Swatch, { AlignRight = true })
+			if not wasOpen and P.IsOpen then Lib:PlaySound("color_open") end
 			self:_renderUI()
 		end)
 		self.Swatch.MouseButton2Click:Connect(function()
@@ -3320,6 +3589,7 @@ return function(Lib)
 			self.Value = col
 			if self.Flag then Lib.Flags[self.Flag] = col end
 			if not silent then
+				if not fromRainbow then Lib:PlaySound("color_tick", { Cooldown = 0.05 }) end
 				Utility.SafeCall(self.Callback, col, self.Transparency)
 				self.Changed:Fire(col, self.Transparency)
 			end
@@ -3445,6 +3715,7 @@ return function(Lib)
 		if self.Value == v then return end
 		self:_commit(v, silent)
 		self:_render()
+		if not silent then Lib:PlaySound("segmented_select") end
 	end
 
 	function Segmented:_onDisabled() self:_render() end
@@ -3551,7 +3822,12 @@ return function(Lib)
 
 	--- Moves the value by `direction` increments (1 or -1).
 	function Stepper:Step(direction)
-		return self:Set(self.Value + (direction or 1) * self.Increment)
+		local before = self.Value
+		self:Set(self.Value + (direction or 1) * self.Increment)
+		if self.Value ~= before then
+			Lib:PlaySound((direction or 1) >= 0 and "stepper_plus" or "stepper_minus")
+		end
+		return self
 	end
 
 	function Stepper:_set(v, silent)
@@ -3624,7 +3900,16 @@ return function(Lib)
    self.Maid:Give(button.Activated:Connect(function()
     if self.Disabled or not row.Item then return end
     local value = rowValue(row.Item)
-    if self.Multi then local nextValue = table.clone(self.Value); nextValue[value] = not nextValue[value] or nil; self:Set(nextValue) else self:Set(value) end
+    if self.Multi then
+     local nextValue = table.clone(self.Value)
+     local willSelect = not nextValue[value]
+     nextValue[value] = willSelect or nil
+     self:Set(nextValue)
+     Lib:PlaySound(willSelect and "list_select" or "list_deselect")
+    else
+     self:Set(value)
+     Lib:PlaySound("list_select")
+    end
    end))
    self.Rows[i] = row
   end
@@ -3844,6 +4129,7 @@ return function(Lib)
   end
   if self.Value == value then return end
   self:_commit(value, silent)
+  if not silent then Lib:PlaySound("swatch_select") end
  end
  return Progress
 end
@@ -3885,10 +4171,13 @@ return function(Lib)
  end
  --- Collapses or restores a section's contents.
  function Section:SetCollapsed(v)
-  self.Collapsed = v == true
+  local nextState = v == true
+  local changed = self.Collapsed ~= nextState
+  self.Collapsed = nextState
   self.Holder.Visible = not self.Collapsed
   self.Root.AutomaticSize = self.Collapsed and Enum.AutomaticSize.None or Enum.AutomaticSize.Y
 	  self.Root.Size = UDim2.new(1, 0, 0, self.Collapsed and 27 or 0)
+  if changed then Lib:PlaySound(self.Collapsed and "section_collapse" or "section_expand") end
   return self
  end
  function Section:SetVisible(v) self.Visible = v == true; self.Root.Visible = self.Visible and not self._depHidden; return self end
@@ -3919,8 +4208,11 @@ return function(Lib)
    local tab = Container.new(holder, self.Window); tab.Root = holder
    tab.Button = U.Text({ Text = (icon and tostring(icon) .. "  " or "") .. tostring(name), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22), Parent = self.TabBar }, "DimText", "TextButton"); U.Padding(tab.Button, 0, 6)
    function tab:Select()
+    local changed = self.Owner.ActiveTab ~= nil and self.Owner.ActiveTab ~= self
     for _, other in ipairs(self.Owner.MiniTabs) do other.Holder.Visible = other == self; Lib:Themed(other.Button, { TextColor3 = other == self and "Accent" or "DimText" }) end
-    self.Owner.ActiveTab = self; return self
+    self.Owner.ActiveTab = self
+    if changed then Lib:PlaySound("mini_tab_switch") end
+    return self
    end
    function tab:Destroy()
     if self.Destroyed then return end
@@ -4005,6 +4297,7 @@ return function(Lib)
  --- Selects this tab and hides all siblings.
  function Tab:Select()
   if self.Disabled then return self end
+  local changed = self.Owner.ActiveTab ~= nil and self.Owner.ActiveTab ~= self
   Lib.Popup.CloseAll(); Lib.Tooltip.Hide()
 	  for _, tab in ipairs(self.Owner.Tabs) do
 	   local active = tab == self
@@ -4012,7 +4305,9 @@ return function(Lib)
 	   Lib:ThemedTween(tab.Button, { TextColor3 = active and "Accent" or "DimText" })
 	   if tab.Indicator then Lib.Tween(tab.Indicator, { BackgroundTransparency = active and 0 or 1 }) end
 	  end
-  self.Owner.ActiveTab = self; self.Changed:Fire(self); return self
+  self.Owner.ActiveTab = self
+  if changed then Lib:PlaySound("tab_switch") end
+  self.Changed:Fire(self); return self
  end
  function Tab:AddSection(title, side, opts) return Lib.Section.new(self, title, side, opts) end
  function Tab:AddTabbedSection(title, side) return Lib.Section.Tabbed(self, title, side) end
@@ -4292,7 +4587,9 @@ return function(Lib)
   if self.Destroyed then return self end
   v = v == true
   if self.Visible == v and self.Root.Visible == v then return self end
+  local prev = self.Visible
   self.Visible = v
+  if prev ~= nil and prev ~= v then Lib:PlaySound(v and "window_open" or "window_close") end
   Lib.Popup.CloseAll(); Lib.Tooltip.Hide(); Lib.Input.Sink(self, false)
   if self._visibilityTween then self._visibilityTween:Cancel() end
   if self.Visible then self.Root.Visible = true; Lib.Tween(self.Root, { Size = self.Minimized and UDim2.new(self.Root.Size.X.Scale, self.Root.Size.X.Offset, 0, 32) or self.FullSize }, 1.4)
@@ -4955,7 +5252,10 @@ return function(Lib)
  --- Stacks an animated notification; returns a dismissible notification object.
  function Lib:Notify(text, duration, kind)
   if self.Unloaded then return end
-  local token = types[tostring(kind or "info"):lower()] or "Accent"
+  local kindKey = tostring(kind or "info"):lower()
+  local token = types[kindKey] or "Accent"
+  local soundKind = types[kindKey] and kindKey or "info"
+  Lib:PlaySound("notification_" .. soundKind)
   duration = math.max(0.1, tonumber(duration) or 4)
   local screen = U.ScreenSize(); local width = math.min(300, screen.X - 16)
   local bounds = game:GetService("TextService"):GetTextSize(tostring(text), Lib.Theme.TextSize, Lib.Theme.Font, Vector2.new(width - 22, 1000))
@@ -5061,6 +5361,8 @@ return function(Lib)
    if d.Closed then return end
    local text = box and box.Text or nil
    local button = index and buttons[index]
+   local isCancel = (not button) or button.Cancel == true
+   Lib:PlaySound(isCancel and "dialog_cancel" or "dialog_confirm")
    d:Close()
    if button then U.SafeCall(button.Callback, text) end
    U.SafeCall(opts.OnClose, index, text)
@@ -5111,6 +5413,7 @@ return function(Lib)
   end
 
   Lib.Input.Sink(d, true)
+  Lib:PlaySound("dialog_open")
   TweenService:Create(overlay, TweenInfo.new(0.2), { BackgroundTransparency = opts.Dim == false and 1 or 0.45 }):Play()
   TweenService:Create(panel, TweenInfo.new(0.3, Enum.EasingStyle.Quint), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
   TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
@@ -6998,6 +7301,7 @@ return function(Lib)
 						nextLayout[key] = hovered
 						if occupant then nextLayout[occupant] = fromSlot end
 						ESP:Set("Layout", nextLayout)
+						Lib:PlaySound("esp_swap")
 					end
 					draggingKey = nil
 					highlightSlot(nil)
@@ -7008,6 +7312,7 @@ return function(Lib)
 		syncArrangeChips()
 		self.Maid:Give(arrangeButton.Activated:Connect(function()
 			arranging = not arranging
+			Lib:PlaySound(arranging and "esp_arrange_on" or "esp_arrange_off")
 			arrangeLayer.Visible = arranging
 			arrangeButton.Text = arranging and "done" or "arrange"
 			Lib:Themed(arrangeButton, { TextColor3 = arranging and "Accent" or "DimText" })
@@ -8201,6 +8506,7 @@ local Lib = { Version = "1.3.3", Inset = 1, FontSize = 12, Flags = {}, Options =
 Lib.Utility = resolve("Utility")(Lib); Lib.Maid = Lib.Utility.Maid.new()
 Lib.Signal = resolve("Signal")(Lib); resolve("Theme")(Lib)
 Lib.Tween = resolve("Tween")(Lib); Lib.Input = resolve("Input")(Lib)
+Lib.Sound = resolve("Sound")(Lib)
 local parent = Lib.Utility.GetGuiParent(); assert(parent, "latte.lol must run on the Roblox client")
 local function gui(order)
  local screen = Lib.Utility.Create("ScreenGui", { Name = Lib.Utility.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = order, Parent = parent })
@@ -8297,6 +8603,7 @@ function Lib:Unload()
 end
 -- Download and preload all Chams and UI assets before returning so everything runs smoothly.
 pcall(function() Lib:PreloadAssets() end)
+task.spawn(function() pcall(function() Lib:PreloadSounds() end) end)
 return Lib
 
 end)()

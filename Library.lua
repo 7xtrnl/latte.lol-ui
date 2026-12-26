@@ -11,7 +11,6 @@ return function(Lib)
 	local CoreGui = game:GetService("CoreGui")
 	local UserInputService = game:GetService("UserInputService")
 	local HttpService = game:GetService("HttpService")
-	local SoundService = game:GetService("SoundService")
 	local RunService = game:GetService("RunService")
 
 	local Utility = {}
@@ -83,10 +82,6 @@ return function(Lib)
 		if inst:IsA("TextButton") or inst:IsA("TextBox") then
 			if props == nil or props.Text == nil then inst.Text = "" end
 		end
-		if inst:IsA("GuiButton") then
-			inst.Activated:Connect(function() Utility.PlayUiSound("Click") end)
-			inst.MouseEnter:Connect(function() Utility.PlayUiSound("Hover", inst) end)
-		end
 		-- 1px black text shadow. Follows TextTransparency so fades never leave a ghost outline.
 		if (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox"))
 			and Lib.Theme and Lib.Theme.TextShadow ~= false
@@ -102,45 +97,6 @@ return function(Lib)
 		return inst
 	end
 	local Create = Utility.Create
-
-	--- Plays a UI blip. `kind` is "Click" or "Hover". Hover is throttled per instance.
-	--- Live-togged by Theme.UiSounds / Theme.UiSoundVolume; sounds live in SoundService.
-	local uiSoundFolder, uiSoundLast = nil, setmetatable({}, { __mode = "k" })
-	function Utility.PlayUiSound(kind, inst, pitch)
-		if Lib.Unloaded or not Lib.Theme or Lib.Theme.UiSounds == false then return end
-		local now = os.clock()
-		if kind == "Hover" and inst then
-			if now - (uiSoundLast[inst] or 0) < 0.09 then return end
-			uiSoundLast[inst] = now
-		elseif kind == "Slider" and inst then
-			if now - (uiSoundLast[inst] or 0) < 0.045 then return end
-			uiSoundLast[inst] = now
-		end
-		if not uiSoundFolder or not uiSoundFolder.Parent then
-			if uiSoundFolder then uiSoundFolder:Destroy() end
-			uiSoundFolder = Create("Folder", { Name = "LatteSounds" })
-			for _, d in ipairs({
-				{ "Click", "rbxasset://sounds/button.wav" },
-				{ "Hover", "rbxasset://sounds/electronicpingshort.wav" },
-				{ "Slider", tostring(Lib.Theme.SliderSoundId or "rbxasset://sounds/electronicpingshort.wav") },
-			}) do
-				Create("Sound", { Name = d[1], SoundId = d[2], Volume = 0.5, Parent = uiSoundFolder })
-			end
-			if Lib.Maid then Lib.Maid:Give(uiSoundFolder) end
-			uiSoundFolder.Parent = SoundService
-		end
-		local s = uiSoundFolder:FindFirstChild(kind)
-		if not s then return end
-		if kind == "Slider" then
-			local customId = tostring(Lib.Theme.SliderSoundId or "rbxasset://sounds/electronicpingshort.wav")
-			if customId ~= "" and s.SoundId ~= customId then s.SoundId = customId end
-		end
-		local volScale = (kind == "Hover" and 0.5) or (kind == "Slider" and 0.35) or 1
-		s.Volume = math.clamp(tonumber(Lib.Theme.UiSoundVolume) or 0.5, 0, 1) * 0.6 * volScale
-		s.PlaybackSpeed = math.clamp(tonumber(pitch) or 1, 0.5, 2)
-		s.TimePosition = 0
-		s:Play()
-	end
 
 	--- Animated accent sheen for interactive faces that already carry a UIGradient
 	--- (e.g. button backgrounds). On hover the gradient becomes an accent-tinted band
@@ -550,8 +506,6 @@ return function(Lib)
 		DoubleBorder = true,                    -- classic double border (Border outer + inner Outline) on window shell & overlay widgets
 		CustomCursor = true,
 		CursorScale = 2,
-		UiSounds = true,                        -- click/hover blips on buttons
-		UiSoundVolume = 0.5,                    -- 0..1 master volume for UI sounds
 		AnimatedHover = true,                   -- animated accent sheen on button hover
 		Backdrop = true,                        -- dim + blur behind the main window
 		BackdropTransparency = 0.45,            -- dim layer opacity (0 = none, 1 = black)
@@ -700,8 +654,6 @@ return function(Lib)
 				CursorScale = Lib.Theme.CursorScale,
 				Font = Lib.Theme.Font,
 				FontFace = Lib.Theme.FontFace,
-				UiSounds = Lib.Theme.UiSounds,
-				UiSoundVolume = Lib.Theme.UiSoundVolume,
 				AnimatedHover = Lib.Theme.AnimatedHover,
 				Backdrop = Lib.Theme.Backdrop,
 				BackdropTransparency = Lib.Theme.BackdropTransparency,
@@ -2301,12 +2253,6 @@ return function(Lib)
 			v = self:_clean(v)
 			if self.Value == v then return end
 			self:_commit(v, silent)
-		end
-		if not silent then
-			local span = math.max(1e-6, self.Max - self.Min)
-			local cur = self.IsRange and self.Value.Max or self.Value
-			local ratio = math.clamp((cur - self.Min) / span, 0, 1)
-			U.PlayUiSound("Slider", self.Root, 0.85 + ratio * 0.4)
 		end
 		self:_render(instant)
 	end
@@ -7454,8 +7400,6 @@ return function(Lib)
     themeDrop:SetValues(themeValues()); Lib:Notify("theme '" .. name .. "' deleted", 2, "success")
    else Lib:Notify("only themes saved here can be deleted", 2, "warning") end
   end })
-  section:AddToggle({ Text = "UI sounds", Default = Lib.Theme.UiSounds ~= false, Callback = function(v) Lib:SetTheme({ UiSounds = v }) end })
-  section:AddSlider({ Text = "Sound volume", Min = 0, Max = 1, Default = Lib.Theme.UiSoundVolume, Rounding = 2, Increment = 0.05, Callback = function(v) Lib:SetTheme({ UiSoundVolume = v }) end })
   section:AddToggle({ Text = "Animated hover", Default = Lib.Theme.AnimatedHover ~= false, Callback = function(v) Lib:SetTheme({ AnimatedHover = v }) end })
   section:AddToggle({ Text = "Backdrop blur", Default = Lib.Theme.Backdrop ~= false, Callback = function(v) Lib:SetTheme({ Backdrop = v }) end })
   section:AddSlider({ Text = "Backdrop darkness", Min = 0, Max = 0.8, Default = Lib.Theme.BackdropTransparency, Rounding = 2, Increment = 0.02, Callback = function(v) Lib:SetTheme({ BackdropTransparency = v }) end })

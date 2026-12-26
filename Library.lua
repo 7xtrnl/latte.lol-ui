@@ -1157,9 +1157,11 @@ __factories["Sound"] = function()
 --[[ latte.lol · Sound
 	Downloads, caches and plays UI sound effects from 7xtrnl/latte.lol-ui.
 	Uses getcustomasset / getsynasset with WAV header validation and flat-file fallback.
-	Controlled by Lib.SoundsEnabled and Lib.SoundVolume (0..1). ]]
+	Controlled by Lib.SoundsEnabled and Lib.SoundVolume (0..5, default 1.8 because the
+	source WAVs are mastered around -15 dB peak). ]]
 return function(Lib)
 	local SoundService = game:GetService("SoundService")
+	local ContentProvider = game:GetService("ContentProvider")
 
 	local Sound = {}
 	local BASE_URL = "https://raw.githubusercontent.com/7xtrnl/latte.lol-ui/main/latte.lol%20UI-Sounds/"
@@ -1189,14 +1191,22 @@ return function(Lib)
 	for _, name in ipairs(FILES) do VALID[name] = true end
 
 	local assetCache = {}
+	local soundCache = {}
 	local loading = {}
 	local lastPlayed = {}
-	local activeSounds = {}
+	local warned = {}
 	local soundFolder
 
 	if Lib.SoundsEnabled == nil then Lib.SoundsEnabled = true end
-	if Lib.SoundVolume == nil then Lib.SoundVolume = 0.45 end
+	if Lib.SoundVolume == nil then Lib.SoundVolume = 1.8 end
 	Lib.SoundBaseUrl = Lib.SoundBaseUrl or BASE_URL
+
+	local function warnOnce(key, msg)
+		Lib.SoundError = msg
+		if warned[key] then return end
+		warned[key] = true
+		pcall(warn, "[latte.lol Sound] " .. tostring(msg))
+	end
 
 	local function getAssetFn()
 		return (type(getcustomasset) == "function" and getcustomasset)
@@ -1244,12 +1254,35 @@ return function(Lib)
 		return nil
 	end
 
+	local function getOrCreateSound(name, id)
+		local inst = soundCache[name]
+		if inst and inst.Parent then
+			if inst.SoundId ~= id then inst.SoundId = id end
+			return inst
+		end
+		local ok, created = pcall(function()
+			local s = Instance.new("Sound")
+			s.Name = "latte_" .. name
+			s.SoundId = id
+			s.Volume = math.clamp(tonumber(Lib.SoundVolume) or 1.8, 0, 5)
+			s.Parent = getSoundFolder()
+			return s
+		end)
+		if ok and created then
+			soundCache[name] = created
+			pcall(function() ContentProvider:PreloadAsync({ created }) end)
+			return created
+		end
+		return nil
+	end
+
 	local function loadAsset(name)
 		if assetCache[name] then return assetCache[name] end
 		if assetCache[name] == false then return nil end
 		local getAsset = getAssetFn()
 		if not getAsset or type(writefile) ~= "function" then
 			assetCache[name] = false
+			warnOnce("no_fs", "executor lacks getcustomasset/writefile support")
 			return nil
 		end
 		local layouts = {
@@ -1257,6 +1290,7 @@ return function(Lib)
 			{ file = "latteui_snd_" .. name .. ".wav" },
 		}
 		local data
+		local lastErr
 		for _, layout in ipairs(layouts) do
 			local ok, id = pcall(function()
 				if layout.dir and isfolder and makefolder then
@@ -1272,19 +1306,37 @@ return function(Lib)
 				end
 				if not cached then
 					data = data or downloadWav(name)
-					if not data then error("download failed") end
+					if not data then error("download failed for " .. name .. ".wav") end
 					writefile(layout.file, data)
 				end
 				local res = getAsset(layout.file)
-				if type(res) ~= "string" or #res == 0 then error("empty asset id") end
+				if type(res) ~= "string" or #res == 0 then error("getcustomasset returned empty for " .. layout.file) end
 				return res
 			end)
 			if ok and id then
 				assetCache[name] = id
+				getOrCreateSound(name, id)
 				return id
+			else
+				lastErr = id
 			end
 		end
+		warnOnce("load_" .. name, "failed to load " .. name .. ": " .. tostring(lastErr))
 		return nil
+	end
+
+	local function playInstance(inst, vol, pitch)
+		inst.Volume = vol
+		inst.PlaybackSpeed = pitch
+		local played = pcall(function()
+			SoundService:PlayLocalSound(inst)
+		end)
+		if not played then
+			pcall(function()
+				inst.TimePosition = 0
+				inst:Play()
+			end)
+		end
 	end
 
 	--- Ensures a sound asset is cached and returns its custom asset ID (or nil).
@@ -1323,33 +1375,37 @@ return function(Lib)
 			return
 		end
 
-		pcall(function()
-			local vol = math.clamp((tonumber(Lib.SoundVolume) or 0.45) * (tonumber(opts.Volume) or 1), 0, 2)
-			if vol <= 0 then return end
-			local inst = Instance.new("Sound")
-			inst.Name = "latte_" .. name
-			inst.SoundId = id
-			inst.Volume = vol
-			inst.PlaybackSpeed = tonumber(opts.Pitch) or 1
-			inst.Parent = getSoundFolder()
-			activeSounds[inst] = true
-			local cleaned = false
-			local function cleanup()
-				if cleaned then return end
-				cleaned = true
-				activeSounds[inst] = nil
-				pcall(function() inst:Destroy() end)
-			end
-			inst.Ended:Connect(cleanup)
-			inst:Play()
-			task.delay(3, cleanup)
-		end)
+		local vol = math.clamp((tonumber(Lib.SoundVolume) or 1.8) * (tonumber(opts.Volume) or 1), 0, 5)
+		if vol <= 0 then return end
+		local pitch = tonumber(opts.Pitch) or 1
+
+		local inst = getOrCreateSound(name, id)
+		if not inst then
+			warnOnce("inst_" .. name, "could not create Sound instance for " .. name)
+			return
+		end
+		if not inst.IsLoaded then
+			task.spawn(function()
+				local deadline = os.clock() + 1.5
+				while not inst.IsLoaded and os.clock() < deadline and inst.Parent do
+					task.wait(0.03)
+				end
+				if inst.Parent and not Lib.Unloaded and Lib.SoundsEnabled ~= false then
+					playInstance(inst, vol, pitch)
+				end
+			end)
+			return
+		end
+		playInstance(inst, vol, pitch)
 	end
 
 	--- Preloads all 44 UI sound WAV files in the background.
 	function Sound.Preload(opts)
 		opts = opts or {}
-		if not getAssetFn() or type(writefile) ~= "function" then return false end
+		if not getAssetFn() or type(writefile) ~= "function" then
+			warnOnce("no_fs", "executor lacks getcustomasset/writefile support")
+			return false
+		end
 		local queue = table.clone(FILES)
 		local workers = math.clamp(tonumber(opts.Workers) or 6, 1, 12)
 		local idx = 0
@@ -1368,11 +1424,20 @@ return function(Lib)
 		return true
 	end
 
+	--- Returns diagnostic counts (loaded, total, lastError).
+	function Sound.Status()
+		local loaded = 0
+		for _, name in ipairs(FILES) do
+			if type(assetCache[name]) == "string" then loaded += 1 end
+		end
+		return { Loaded = loaded, Total = #FILES, Enabled = Lib.SoundsEnabled ~= false, Volume = Lib.SoundVolume, Error = Lib.SoundError }
+	end
+
 	function Sound.Cleanup()
-		for inst in pairs(activeSounds) do
+		for _, inst in pairs(soundCache) do
 			pcall(function() inst:Stop(); inst:Destroy() end)
 		end
-		table.clear(activeSounds)
+		table.clear(soundCache)
 		if soundFolder and soundFolder.Parent then
 			pcall(function() soundFolder:Destroy() end)
 			soundFolder = nil
@@ -1386,10 +1451,11 @@ return function(Lib)
 		return self
 	end
 	Lib.SetSoundVolume = function(self, v)
-		self.SoundVolume = math.clamp(tonumber(v) or 0.45, 0, 1)
+		self.SoundVolume = math.clamp(tonumber(v) or 1.8, 0, 5)
 		return self
 	end
 	Lib.PreloadSounds = function(_, opts) return Sound.Preload(opts) end
+	Lib.GetSoundStatus = function() return Sound.Status() end
 	Lib.Maid:Give(Sound.Cleanup)
 
 	return Sound

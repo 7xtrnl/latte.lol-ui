@@ -106,11 +106,14 @@ return function(Lib)
 	--- Plays a UI blip. `kind` is "Click" or "Hover". Hover is throttled per instance.
 	--- Live-togged by Theme.UiSounds / Theme.UiSoundVolume; sounds live in SoundService.
 	local uiSoundFolder, uiSoundLast = nil, setmetatable({}, { __mode = "k" })
-	function Utility.PlayUiSound(kind, inst)
+	function Utility.PlayUiSound(kind, inst, pitch)
 		if Lib.Unloaded or not Lib.Theme or Lib.Theme.UiSounds == false then return end
+		local now = os.clock()
 		if kind == "Hover" and inst then
-			local now = os.clock()
 			if now - (uiSoundLast[inst] or 0) < 0.09 then return end
+			uiSoundLast[inst] = now
+		elseif kind == "Slider" and inst then
+			if now - (uiSoundLast[inst] or 0) < 0.045 then return end
 			uiSoundLast[inst] = now
 		end
 		if not uiSoundFolder or not uiSoundFolder.Parent then
@@ -119,6 +122,7 @@ return function(Lib)
 			for _, d in ipairs({
 				{ "Click", "rbxasset://sounds/button.wav" },
 				{ "Hover", "rbxasset://sounds/electronicpingshort.wav" },
+				{ "Slider", tostring(Lib.Theme.SliderSoundId or "rbxasset://sounds/electronicpingshort.wav") },
 			}) do
 				Create("Sound", { Name = d[1], SoundId = d[2], Volume = 0.5, Parent = uiSoundFolder })
 			end
@@ -127,7 +131,13 @@ return function(Lib)
 		end
 		local s = uiSoundFolder:FindFirstChild(kind)
 		if not s then return end
-		s.Volume = math.clamp(tonumber(Lib.Theme.UiSoundVolume) or 0.5, 0, 1) * 0.6 * (kind == "Hover" and 0.5 or 1)
+		if kind == "Slider" then
+			local customId = tostring(Lib.Theme.SliderSoundId or "rbxasset://sounds/electronicpingshort.wav")
+			if customId ~= "" and s.SoundId ~= customId then s.SoundId = customId end
+		end
+		local volScale = (kind == "Hover" and 0.5) or (kind == "Slider" and 0.35) or 1
+		s.Volume = math.clamp(tonumber(Lib.Theme.UiSoundVolume) or 0.5, 0, 1) * 0.6 * volScale
+		s.PlaybackSpeed = math.clamp(tonumber(pitch) or 1, 0.5, 2)
 		s.TimePosition = 0
 		s:Play()
 	end
@@ -339,8 +349,14 @@ return function(Lib)
 		return pos.X >= p.X and pos.X <= p.X + s.X and pos.Y >= p.Y and pos.Y <= p.Y + s.Y
 	end
 
-	--- Returns the safest parent for the ScreenGui: gethui() → cloneref(CoreGui) → PlayerGui.
+	--- Returns the safest parent for the ScreenGui. PlayerGui first: it needs
+	--- no Plugin capability, so library loads keep working on restricted
+	--- threads (nested loadstring inside big scripts). Falls back to
+	--- gethui() → cloneref(CoreGui).
 	function Utility.GetGuiParent()
+		local lp = Players.LocalPlayer
+		local pg = lp and lp:FindFirstChild("PlayerGui")
+		if pg then return pg end
 		local ok, hui = pcall(function() return gethui and gethui() end)
 		if ok and hui then return hui end
 		local ok2, core = pcall(function()
@@ -2285,6 +2301,12 @@ return function(Lib)
 			v = self:_clean(v)
 			if self.Value == v then return end
 			self:_commit(v, silent)
+		end
+		if not silent then
+			local span = math.max(1e-6, self.Max - self.Min)
+			local cur = self.IsRange and self.Value.Max or self.Value
+			local ratio = math.clamp((cur - self.Min) / span, 0, 1)
+			U.PlayUiSound("Slider", self.Root, 0.85 + ratio * 0.4)
 		end
 		self:_render(instant)
 	end
@@ -5368,6 +5390,10 @@ return function(Lib)
 	---------------------------------------------------------------- ESP
 	local ESP = {
 		Objects = {}, Changed = Lib.Signal.new(), Maid = U.Maid.new(), Created = false, Version = 0,
+		-- Optional game adapter: a function returning (targets, localTeam).
+		-- Each target: { Id, Char, Name, Team, Health, MaxHealth, Dead,
+		-- IsLocal, Weapon }. When set, the player-based path is bypassed.
+		TargetProvider = nil, ProviderTeams = {}, ProviderLocalTeam = nil,
 		Settings = {
 			Enabled = false, Box = true, BoxStyle = "Full", Name = true, HealthBar = true, Distance = false,
 			Tracer = false, Skeleton = false, HeadDot = false, Weapon = false, OffscreenArrows = false,
@@ -5924,6 +5950,14 @@ return function(Lib)
 	local function isChamsEnemy(player, s)
 		if not s.TeamCheck then return true end
 		if player == LocalPlayer then return s.SelfChams == true end
+		if ESP.ProviderTeams then
+			local their = ESP.ProviderTeams[player]
+			if their ~= nil then
+				local mine = ESP.ProviderLocalTeam
+				if mine ~= nil then return mine ~= their end
+				return true
+			end
+		end
 		local ok, result = pcall(function()
 			return LocalPlayer and LocalPlayer.Team ~= player.Team
 		end)
@@ -6446,6 +6480,7 @@ return function(Lib)
 		o.CharConns[2] = char.DescendantRemoving:Connect(onDescendant)
 	end
 	local function addPlayer(player)
+		if ESP.TargetProvider then return end
 		trackChamsPlayer(player)
 		if player == LocalPlayer or ESP.Objects[player] or not ESP.Gui then return end
 		local holder = C("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = ESP.Gui })
@@ -6468,6 +6503,144 @@ return function(Lib)
 		pcall(function() o.Holder:Destroy() end)
 	end
 
+	-- Provider-driven path: same rendering as the player loop, but targets
+	-- come from ESP.TargetProvider() (games without Player.Character /
+	-- Humanoid / Tool, e.g. custom character rigs and bots).
+	local function providerStep(s, cam)
+		local vw, vh = cam.ViewportSize.X, cam.ViewportSize.Y
+		local camPos = cam.CFrame.Position
+		local maxDist = tonumber(s.MaxDistance) or 2000
+		local includeTools = s.IncludeTools ~= false
+		local fl, cl = math.floor, math.ceil
+		local ok, targets, localTeam = pcall(ESP.TargetProvider)
+		if not ok or type(targets) ~= "table" then
+			for _, o in pairs(ESP.Objects) do hideParts(o) end
+			return
+		end
+		ESP.ProviderLocalTeam = localTeam
+		local seen = {}
+		for _, t in ipairs(targets) do
+			local char = t and t.Char
+			local id = t and (t.Id or t.Participant or char)
+			if char and char.Parent and id then
+				seen[id] = true
+				ESP.ProviderTeams[id] = t.Team
+				local o = ESP.Objects[id]
+				if not o then
+					getgenv()._ESPXStage = "mk:" .. tostring(id)
+					local holder = Instance.new("Frame")
+					holder.Name = "ESP_" .. tostring(id)
+					holder.BackgroundTransparency = 1
+					holder.Size = UDim2.fromScale(1, 1)
+					holder.Parent = ESP.Gui
+					getgenv()._ESPXStage = "built:" .. tostring(id)
+					o = buildParts(holder)
+					o.Holder = holder
+					o.Parts = {}; o.CharConns = {}; o.Dirty = true
+					ESP.Objects[id] = o
+					getgenv()._ESPXStage = "stored:" .. tostring(id)
+				end
+				if o.Character ~= char then setCharacter(o, char) end
+				getgenv()._ESPXStage = "char:" .. tostring(id)
+				local rec = Chams.Records[id]
+				if s.Chams and (not rec or rec.Character ~= char) then
+					trackChamsCharacter(id, char)
+				elseif not s.Chams and rec then
+					removeChamsCharacter(id)
+				end
+				if t.IsLocal then
+					hideParts(o)
+				else
+					local hp = tonumber(t.Health)
+					local maxHp = tonumber(t.MaxHealth) or 100
+					local show = (t.Dead ~= true) and (hp == nil or hp > 0)
+					if show and s.TeamCheck and localTeam ~= nil and t.Team ~= nil and t.Team == localTeam then
+						show = false
+					end
+					local distance, pivotPos = 0, nil
+					if show then
+						pivotPos = char:GetPivot().Position
+						distance = (pivotPos - camPos).Magnitude
+						if maxDist > 0 and distance > maxDist then show = false end
+					end
+					if show then
+						if o.Dirty then rebuildParts(o) end
+						local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+						local any = false
+						for _, part in ipairs(o.Parts) do
+							if part.Transparency < 1 and part.Parent then
+								if includeTools or not part:FindFirstAncestorOfClass("Tool") then
+									local cf = part.CFrame
+									local half = part.Size * 0.5
+									local p = cf.Position
+									local rx = cf.RightVector * half.X
+									local uy = cf.UpVector * half.Y
+									local lz = cf.LookVector * half.Z
+									for sx = -1, 1, 2 do
+										local a = p + rx * sx
+										for sy = -1, 1, 2 do
+											local b = a + uy * sy
+											for sz = -1, 1, 2 do
+												local pt = cam:WorldToViewportPoint(b + lz * sz)
+												if pt.Z > 0.05 then
+													any = true
+													local px, py = pt.X, pt.Y
+													if px < minX then minX = px end
+													if px > maxX then maxX = px end
+													if py < minY then minY = py end
+													if py > maxY then maxY = py end
+												end
+											end
+										end
+									end
+								end
+							end
+						end
+						if any and maxX >= 0 and maxY >= 0 and minX <= vw and minY <= vh then
+							local x0 = math.max(fl(minX), -4)
+							local y0 = math.max(fl(minY), -4)
+							local x1 = math.min(cl(maxX), vw + 4)
+							local y1 = math.min(cl(maxY), vh + 4)
+							if x1 - x0 < 3 then x1 = x0 + 3 end
+							if y1 - y0 < 3 then y1 = y0 + 3 end
+							local w, h = x1 - x0, y1 - y0
+							local frac = (maxHp > 0 and hp) and math.clamp(hp / maxHp, 0, 1) or 1
+							layoutParts(o, s, x0, y0, w, h, t.Name or char.Name, frac, distance, t.Weapon or "")
+							layoutWorldExtras(o, s, char, cam, 1, 1)
+							layoutTracer(o, s, vw / 2, vh, (x0 + x1) / 2, y1)
+							if o.Arrow then o.Arrow.Visible = false end
+						else
+							hideParts(o)
+							if o.Arrow and s.OffscreenArrows and pivotPos then
+								local rel = cam.CFrame:PointToObjectSpace(pivotPos)
+								local dx, dy = rel.X, -rel.Y
+								local mag = math.sqrt(dx * dx + dy * dy)
+								if mag > 1e-3 then
+									dx, dy = dx / mag, dy / mag
+									local margin = 42
+									local radiusX, radiusY = math.max(40, vw * 0.5 - margin), math.max(40, vh * 0.5 - margin)
+									local ax = math.clamp(vw * 0.5 + dx * radiusX, margin, vw - margin)
+									local ay = math.clamp(vh * 0.5 + dy * radiusY, margin, vh - margin)
+									o.Arrow.Position = UDim2.fromOffset(ax, ay)
+									o.Arrow.Rotation = math.deg(math.atan2(dy, dx)) + 90
+									o.Arrow.Visible = true
+								end
+							end
+						end
+					else
+						hideParts(o)
+					end
+				end
+			end
+		end
+		for id, o in pairs(ESP.Objects) do
+			if not seen[id] then
+				hideParts(o)
+				removeChamsCharacter(id)
+			end
+		end
+	end
+
 	local wasActive = false
 	local lastStepClock = nil
 	local function step()
@@ -6477,6 +6650,23 @@ return function(Lib)
 		local s = ESP.Settings
 		local cam = workspace.CurrentCamera
 		updateChamsFrame(s, dt, cam)
+		if ESP.TargetProvider then
+			if not s.Enabled then
+				if wasActive then
+					wasActive = false
+					for _, o in pairs(ESP.Objects) do hideParts(o) end
+				end
+				return
+			end
+			wasActive = true
+			if not cam then
+				for _, o in pairs(ESP.Objects) do hideParts(o) end
+				return
+			end
+			local okS, errS = xpcall(providerStep, debug.traceback, s, cam)
+			if not okS then getgenv()._ESPXErr = tostring(ESP).." :: "..tostring(errS) end
+			return
+		end
 		if not s.Enabled then
 			if wasActive then
 				wasActive = false
@@ -6613,6 +6803,8 @@ return function(Lib)
 		if Chams.Gui then pcall(function() Chams.Gui:Destroy() end) end
 		Chams.Gui, Chams.Viewport, Chams.UIScale, Chams.World, Chams.Camera = nil, nil, nil, nil, nil
 		Chams.CachedMyRoot = nil
+		table.clear(self.ProviderTeams)
+		self.ProviderLocalTeam = nil
 		self.Maid:Clean(); self.Gui = nil; wasActive = false
 	end
 
@@ -6622,14 +6814,21 @@ return function(Lib)
 		assert(not self.Unloaded, "library is unloaded")
 		if not ESP.Created then
 			ESP.Created = true
-			ESP.Gui = C("ScreenGui", { Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 50, Parent = Lib.ScreenGui.Parent })
+			-- Provider mode creates Instances on the render thread, which lacks
+			-- Plugin capability for CoreGui/gethui parents — use PlayerGui there.
+			local espGuiParent = Lib.ScreenGui.Parent
+			if ESP.TargetProvider and LocalPlayer then
+				local pg = LocalPlayer:FindFirstChild("PlayerGui")
+				if pg then espGuiParent = pg end
+			end
+			ESP.Gui = C("ScreenGui", { Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 50, Parent = espGuiParent })
 			pcall(function() ESP.Gui.ScreenInsets = Enum.ScreenInsets.None end)
 			ESP.Maid:Give(ESP.Gui)
 
 			local chamsGui = C("ScreenGui", {
 				Name = U.RandomName(), ResetOnSpawn = false, IgnoreGuiInset = true,
 				ZIndexBehavior = Enum.ZIndexBehavior.Global, DisplayOrder = 40,
-				Enabled = true, Parent = Lib.ScreenGui.Parent,
+				Enabled = true, Parent = espGuiParent,
 			})
 			pcall(function()
 				chamsGui.ScreenInsets = Enum.ScreenInsets.None
@@ -6660,12 +6859,10 @@ return function(Lib)
 			ESP.Maid:Give(Players.PlayerAdded:Connect(addPlayer))
 			ESP.Maid:Give(Players.PlayerRemoving:Connect(removePlayer))
 			local bindName = "LatteESP_" .. U.RandomName()
-			local bound = pcall(function() RunService:BindToRenderStep(bindName, Enum.RenderPriority.Last.Value, step) end)
-			if bound then
-				ESP.Maid:Give(function() pcall(function() RunService:UnbindFromRenderStep(bindName) end) end)
-			else
-				ESP.Maid:Give(RunService.RenderStepped:Connect(step))
-			end
+			-- RenderStepped connections inherit the attaching script's capability;
+			-- BindToRenderStep runs on the engine render thread which may lack
+			-- Instance access (needed for ESP holder parenting).
+			ESP.Maid:Give(RunService.RenderStepped:Connect(step))
 			for _, player in ipairs(Players:GetPlayers()) do addPlayer(player) end
 			loadChamsPresetTexture(ESP.Settings.ChamsPreset or "Violet Plasma")
 		end

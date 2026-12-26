@@ -1536,7 +1536,8 @@ return function(Lib)
 			return HttpService:JSONDecode(readfile(folder() .. "/" .. name .. ".json"))
 		end)
 		if not ok then return false, "could not read " .. name end
-		if not Config.Apply(data) then return false, "invalid config " .. name end
+		local applied, err = Config.Apply(data)
+		if not applied then return false, err or ("invalid config " .. name) end
 		Lib.CurrentConfig = name
 		return true, "loaded " .. name
 	end
@@ -2490,8 +2491,10 @@ return function(Lib)
 					self:Set(v)
 				end
 			end
+			Lib:BeginHistory(self.Text or self.Flag or "Slider drag")
 			apply(input.Position.X)
 			Lib.Input.BeginDrag(input, function(move) apply(move.Position.X) end, function()
+				Lib:EndHistory()
 				Lib:PlaySound("slider_commit")
 			end, "slider")
 		end)
@@ -8554,6 +8557,261 @@ return function(Lib)
 end
 
 end
+__factories["Core/Upgrade"] = function()
+-- latte.lol 1.4: configuration workshop and bounded, transaction-based history.
+return function(Lib)
+ local function copy(value)
+  if type(value) ~= "table" then return value end
+  local out = {}; for k, v in pairs(value) do out[k] = copy(v) end; return out
+ end
+ local function equal(a, b)
+  if type(a) ~= type(b) then return false end
+  if type(a) ~= "table" then return a == b end
+  for k, v in pairs(a) do if not equal(v, b[k]) then return false end end
+  for k in pairs(b) do if a[k] == nil then return false end end
+  return true
+ end
+ local function read(el)
+  if not el or el.Destroyed or el.IgnoreConfig or not el.Serialize then return nil end
+  local ok, value = pcall(el.Serialize, el)
+  return ok and copy(value) or nil
+ end
+ local history = { Undo = {}, Redo = {}, Limit = 80 }
+ Lib.History = history
+ local depth, before, label, replaying = 0, nil, nil, false
+ local batchDepth, pending = 0, {}
+ local defaults, baseline
+ local function snapshot()
+  local flags = {}; for flag, el in pairs(Lib.Options) do flags[flag] = read(el) end
+  return { Flags = flags }
+ end
+ local function push(a, b, name)
+  if replaying or equal(a, b) then return end
+  table.insert(history.Undo, { Before = a, After = b, Label = name or "Change" })
+  while #history.Undo > history.Limit do table.remove(history.Undo, 1) end
+  table.clear(history.Redo)
+ end
+ function Lib:BeginHistory(name)
+  if depth == 0 then before, label = snapshot(), name end
+  depth += 1
+ end
+ function Lib:EndHistory()
+  if depth == 0 then return false end
+  depth -= 1
+  if depth == 0 then push(before, snapshot(), label); before, label = nil, nil end
+  return true
+ end
+ function Lib:ClearHistory()
+  assert(depth == 0, "finish the current history transaction first")
+  table.clear(history.Undo); table.clear(history.Redo)
+ end
+ local originalCommit = Lib.Element._commit
+ function Lib.Element:_commit(value, silent)
+  local track = not silent and not replaying and self.Flag and self.Value ~= nil
+  local previous = track and read(self)
+  originalCommit(self, value, silent or batchDepth > 0)
+  if batchDepth > 0 and not silent then pending[self] = true end
+  if track and depth == 0 then
+   local current = read(self)
+   if previous ~= nil and current ~= nil then
+    push({ Flags = { [self.Flag] = previous } }, { Flags = { [self.Flag] = current } }, self.Text or self.Flag)
+   end
+  end
+ end
+ -- Final values are installed before callbacks/DependsOn listeners run.
+ function Lib:Batch(fn, name)
+  assert(type(fn) == "function", "Batch expects a function")
+  self:BeginHistory(name or "Batch update"); batchDepth += 1
+  local ok, err = pcall(fn)
+  batchDepth -= 1
+  if batchDepth == 0 then
+   local queued = pending; pending = {}
+   local ordered = {}; for el in pairs(queued) do table.insert(ordered, el) end
+   table.sort(ordered, function(a, b) return tostring(a.Flag or a.Text or "") < tostring(b.Flag or b.Text or "") end)
+   for _, el in ipairs(ordered) do
+    if not el.Destroyed then
+     Lib.Utility.SafeCall(el.Callback, el.Value)
+     Lib.Utility.SafeCall(function() el.Changed:Fire(el.Value) end)
+    end
+   end
+  end
+  self:EndHistory()
+  if not ok then error(err, 0) end
+ end
+ function Lib:PreviewConfig(data)
+  if type(data) ~= "table" or type(data.Flags) ~= "table" then return nil, "invalid config" end
+  local out = {}
+  for flag, value in pairs(data.Flags) do
+   local el = self.Options[flag]; local current = read(el)
+   if current == nil then
+    table.insert(out, { Flag = flag, Status = "Unknown", After = copy(value) })
+   elseif not equal(current, value) then
+    local compatible = type(value) == "table" and (value.Type == nil or value.Type == current.Type)
+    table.insert(out, { Flag = flag, Text = el.Text or flag, Status = compatible and "Changed" or "Incompatible", Before = current, After = copy(value) })
+   end
+  end
+  table.sort(out, function(a, b) return a.Flag < b.Flag end)
+  return out
+ end
+ local originalApply = Lib.Config.Apply
+ function Lib.Config.Apply(data, selected)
+  if type(data) ~= "table" or (data.Flags ~= nil and type(data.Flags) ~= "table") then return false, "invalid config" end
+  if selected ~= nil and type(selected) ~= "table" then return false, "selection must be a flag map" end
+  local failures = {}
+  Lib:Batch(function()
+   local keys = {}; for flag in pairs(data.Flags or {}) do table.insert(keys, flag) end; table.sort(keys)
+   for _, flag in ipairs(keys) do
+    local value, el = data.Flags[flag], Lib.Options[flag]
+    if (selected == nil or selected[flag] == true) and el and not el.Destroyed and not el.IgnoreConfig and el.Deserialize then
+     local current = read(el)
+     if type(value) ~= "table" or (value.Type ~= nil and current and value.Type ~= current.Type) then
+      table.insert(failures, flag .. ": incompatible value")
+     elseif not equal(current, value) then
+      local ok, err = pcall(el.Deserialize, el, copy(value))
+      if not ok then table.insert(failures, flag .. ": " .. tostring(err)) end
+     end
+    end
+   end
+   -- Selective flag loads deliberately leave appearance untouched.
+   if selected == nil and type(data.Theme) == "table" then
+    local ok, err = pcall(Lib.ThemeModule.Import, data.Theme)
+    if not ok then table.insert(failures, "theme: " .. tostring(err)) end
+   end
+  end, "Apply config")
+  if #failures > 0 then return false, table.concat(failures, "; ") end
+  return true
+ end
+ function Lib:ApplyConfig(data, selected) return self.Config.Apply(data, selected) end
+ local function step(source, target, key)
+  if depth > 0 then return false, "finish the current transaction first" end
+  local entry = source[#source]; if not entry then return false, "history empty" end
+  replaying = true
+  -- An explicit selection protects appearance while restoring recorded flags.
+  local selection = {}; for flag in pairs(entry[key].Flags) do selection[flag] = true end
+  local ok, result, err = pcall(Lib.Config.Apply, entry[key], selection)
+  replaying = false
+  if not ok or not result then return false, tostring(err or result) end
+  table.remove(source); table.insert(target, entry)
+  return true, entry.Label
+ end
+ function Lib:Undo() return step(history.Undo, history.Redo, "Before") end
+ function Lib:Redo() return step(history.Redo, history.Undo, "After") end
+ function Lib:CaptureDefaults() defaults = snapshot(); baseline = snapshot(); self:ClearHistory() end
+ function Lib:MarkClean() baseline = snapshot() end
+ function Lib:GetDirtyFlags()
+  local out = {}; local current = snapshot()
+  for flag, value in pairs(current.Flags) do
+   if not baseline or not equal(value, baseline.Flags[flag]) then table.insert(out, flag) end
+  end
+  table.sort(out); return out
+ end
+ function Lib:ResetDefaults(selected)
+  if not defaults then return false, "call CaptureDefaults after creating your controls" end
+  local selection = selected or {}; if selected == nil then for flag in pairs(defaults.Flags) do selection[flag] = true end end
+  return self:ApplyConfig(defaults, selection)
+ end
+ local save = Lib.SaveConfig
+ function Lib:SaveConfig(name)
+  local ok, msg = save(self, name); if ok then self:MarkClean() end; return ok, msg
+ end
+ local load = Lib.LoadConfig
+ function Lib:LoadConfig(name)
+  local ok, msg = load(self, name); if ok then self:MarkClean() end; return ok, msg
+ end
+ -- Keep the prior apply implementation available for downstream custom integrations.
+ Lib.Config.LegacyApply = originalApply
+ return history
+end
+
+end
+__factories["Components/StatCard"] = function()
+-- latte.lol 1.4: opt-in looks, common motion presets and a new stat-card control.
+return function(Lib)
+ local C, U = Lib.Utility.Create, Lib.Utility
+ local palettes = {
+  Matcha = { {164,191,139}, {15,20,17}, {20,27,23}, {25,34,28}, {32,43,35}, {42,55,44}, {61,78,63} },
+  Velvet = { {199,161,229}, {19,15,24}, {25,20,32}, {32,25,41}, {42,33,53}, {54,42,67}, {75,57,91} },
+  Frost = { {140,201,230}, {12,19,26}, {17,26,35}, {22,33,44}, {29,43,56}, {38,55,71}, {54,74,91} },
+  Paper = { {131,91,63}, {244,240,231}, {235,229,217}, {250,246,237}, {224,215,201}, {212,200,182}, {187,171,150} },
+ }
+ local names = { "Accent", "Background", "Main", "SectionBackground", "Element", "ElementHover", "Outline" }
+ for name, palette in pairs(palettes) do
+  local tokens = {}; for i, rgb in ipairs(palette) do tokens[names[i]] = Color3.fromRGB(unpack(rgb)) end
+  if name == "Paper" then
+   tokens.Text, tokens.DimText, tokens.Border = Color3.fromRGB(49,39,31), Color3.fromRGB(112,97,81), Color3.fromRGB(143,125,105)
+  end
+  Lib:RegisterTheme(name, tokens)
+ end
+ local skins = {
+  Pixel = { CornerRadius = 0, DoubleBorder = true, DoubleBorderInset = 2, TextShadow = true, Gradients = true },
+  Soft = { CornerRadius = 6, DoubleBorder = false, TextShadow = false, Gradients = false },
+  Terminal = { CornerRadius = 0, DoubleBorder = false, TextShadow = false, Gradients = false, BackgroundPattern = "Scanlines", BackgroundPatternTransparency = 0.96 },
+ }
+ function Lib:SetSkin(name)
+  assert(skins[name], "unknown skin: " .. tostring(name))
+  local tokens = table.clone(skins[name]); tokens.BackgroundPattern = tokens.BackgroundPattern or "None"
+  self:SetTheme(tokens); self.SkinName = name
+  return self
+ end
+ local motion = {
+  Off = { Speed = 0, OutlineAnimation = "None", AnimatedHover = false },
+  Subtle = { Speed = 0.18, OutlineAnimation = "None", AnimatedHover = true },
+  Snappy = { Speed = 0.09, OutlineAnimation = "Sweep", AnimatedHover = true },
+ }
+ function Lib:SetMotion(name)
+  local preset = motion[name]; assert(preset, "unknown motion preset: " .. tostring(name))
+  self.TweenSettings.Speed = preset.Speed
+  self:SetTheme({ OutlineAnimation = preset.OutlineAnimation, AnimatedHover = preset.AnimatedHover, RainbowAccent = false })
+  self.MotionName = name; return self
+ end
+ local Stat = Lib.Element.Extend("StatCard")
+ function Lib.Container:AddStatCard(a, b)
+  local flag, opts = Lib.Container.Args(a, b)
+  opts.Height, opts.IgnoreConfig = opts.Height or 64, true
+  local self = Lib.Element.new(Stat, self, flag, opts)
+  self.Text, self.Suffix = opts.Text or "stat", opts.Suffix or ""
+  self.Min, self.Max = opts.Min or 0, opts.Max or 100
+  local panel = C("Frame", { Size = UDim2.fromScale(1, 1), Parent = self.Root })
+  Lib:Themed(panel, { BackgroundColor3 = "Element" }); U.Stroke(panel, "Outline"); U.Corner(panel, 6)
+  self.Label = U.Text({ Text = self.Text, Position = UDim2.fromOffset(10, 7), Size = UDim2.new(1, -20, 0, 14), Parent = panel }, "DimText")
+  self.Number = U.Text({ Text = "", TextSize = 19, Position = UDim2.fromOffset(10, 24), Size = UDim2.new(1, -20, 0, 23), Parent = panel }, "Text")
+  local bar = C("Frame", { Position = UDim2.new(0, 10, 1, -8), Size = UDim2.new(1, -20, 0, 2), Parent = panel })
+  Lib:Themed(bar, { BackgroundColor3 = "Outline" })
+  self.Fill = C("Frame", { Size = UDim2.fromScale(0, 1), Parent = bar }); Lib:Themed(self.Fill, { BackgroundColor3 = "Accent" })
+  self:_set(opts.Default or 0, true); return self
+ end
+ function Stat:_set(value, silent)
+  value = tonumber(value); if not value or value ~= value or math.abs(value) == math.huge then return end
+  self:_commit(value, silent)
+  self.Number.Text = U.FormatNumber(value, self.Options.Rounding or 0) .. self.Suffix
+  Lib.Tween(self.Fill, { Size = UDim2.fromScale(math.clamp((value - self.Min) / math.max(1e-9, self.Max - self.Min), 0, 1), 1) })
+ end
+ function Stat:Serialize() return nil end
+ -- Add this only after creating application controls; no hidden hotkeys or automatic tabs.
+ function Lib:AddUpgradeTab(window)
+  local tab = window:AddTab("workshop")
+  local look = tab:AddSection("appearance", "Left")
+  look:AddDropdown({ Text = "palette", Values = { "Latte", "Matcha", "Velvet", "Frost", "Paper" }, Default = self.ThemeName or "Latte", IgnoreConfig = true,
+   Callback = function(v) self:SetTheme(v) end })
+  look:AddSegmented({ Text = "skin", Values = { "Pixel", "Soft", "Terminal" }, Default = self.SkinName or "Pixel", IgnoreConfig = true,
+   Callback = function(v) self:SetSkin(v) end })
+  look:AddSegmented({ Text = "motion", Values = { "Off", "Subtle", "Snappy" }, Default = self.MotionName or "Subtle", IgnoreConfig = true,
+   Callback = function(v) self:SetMotion(v) end })
+  local tools = tab:AddSection("history & defaults", "Right")
+  local status = tools:AddLabel({ Text = "ready" })
+  local function report(ok, msg) status:SetText((ok and "ok: " or "note: ") .. tostring(msg or "done")) end
+  tools:AddButton({ Text = "undo", Callback = function() report(self:Undo()) end })
+  tools:AddButton({ Text = "redo", Callback = function() report(self:Redo()) end })
+  tools:AddButton({ Text = "show unsaved flags", Callback = function()
+   local flags = self:GetDirtyFlags(); status:SetText(#flags == 0 and "no unsaved flag changes" or table.concat(flags, ", "))
+  end })
+  tools:AddButton({ Text = "reset control defaults", Callback = function() report(self:ResetDefaults()) end })
+  return tab
+ end
+ return Stat
+end
+
+end
 -- latte.lol entry point. Factories are evaluated in explicit dependency order.
 -- In Studio put this directory in a ModuleScript named latte, with child ModuleScripts/folders.
 local factories = {
@@ -8562,13 +8820,13 @@ local factories = {
  "Components/Dropdown", "Components/Textbox", "Components/Label", "Components/Keybind",
  "Components/ColorPicker", "Components/Segmented", "Components/Stepper", "Components/List", "Components/Image", "Components/Progress", "Components/Loader",
  "Windows/Section", "Windows/Tab", "Windows/Window", "Windows/Widgets", "Windows/Console",
- "Windows/Watermark", "Windows/Performance", "Windows/KeybindList", "Windows/Notifications", "Windows/Dialog", "Windows/Playerlist", "Windows/Visuals", "Windows/Presets", "Windows/Intro", "Windows/Hud", "Core/Addons",
+ "Windows/Watermark", "Windows/Performance", "Windows/KeybindList", "Windows/Notifications", "Windows/Dialog", "Windows/Playerlist", "Windows/Visuals", "Windows/Presets", "Windows/Intro", "Windows/Hud", "Core/Addons", "Core/Upgrade", "Components/StatCard",
 }
 local function resolve(path)
  local f = __factories[path]; assert(f, "latte: missing module "..path); return f()
 end
 -- BUNDLE_RESOLVER: Build.lua replaces resolve with its private factory map.
-local Lib = { Version = "1.3.3", Inset = 1, FontSize = 12, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
+local Lib = { Version = "1.4.0", Inset = 1, FontSize = 12, Flags = {}, Options = {}, Toggles = {}, Keybinds = {}, Windows = {}, Widgets = {}, UnlockMouse = true, ThemeName = "Latte", TooltipDelay = 0.35, DefaultFont = "Windows XP Tahoma" }
 Lib.Utility = resolve("Utility")(Lib); Lib.Maid = Lib.Utility.Maid.new()
 Lib.Signal = resolve("Signal")(Lib); resolve("Theme")(Lib)
 Lib.Tween = resolve("Tween")(Lib); Lib.Input = resolve("Input")(Lib)
